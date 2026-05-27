@@ -2,4 +2,14 @@
 name = "tradepilot"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "akshare>=1.18.63",
+    "duckdb>=1.5.3",
+    "fastapi>=0.136.3",
+    "httpx>=0.28.1",
+    "pandas>=3.0.3",
+    "pydantic-settings>=2.14.1",
+    "python-dotenv>=1.2.2",
+    "tushare>=1.4.29",
+    "uvicorn[standard]>=0.48.0",
+]

@@ -1,0 +1,2 @@
+"""TradePilot application package."""
+
