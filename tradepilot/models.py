@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 Action = Literal["HOLD", "REDUCE", "ADD", "EXIT", "WATCH", "SWITCH_CANDIDATE", "NO_ACTION"]
 SourceType = Literal["holding", "self_selected", "friend_recommended", "temporary", "system"]
+MarketMood = Literal["strong", "neutral", "weak", "very_weak", "unknown"]
 
 
 class PositionIn(BaseModel):
@@ -58,6 +59,42 @@ class MarketQuote(BaseModel):
     status: str = "ok"
 
 
+class IndexQuote(BaseModel):
+    code: str
+    name: str
+    current_price: float | None = None
+    change: float | None = None
+    pct_change: float | None = None
+    update_time: datetime
+    source: str
+    status: str = "ok"
+
+
+class MarketBreadth(BaseModel):
+    rising_count: int = 0
+    falling_count: int = 0
+    flat_count: int = 0
+    total_count: int = 0
+    rising_ratio: float | None = None
+    falling_ratio: float | None = None
+    source: str
+    status: str = "ok"
+
+
+class MarketStatus(BaseModel):
+    score: int
+    mood: MarketMood
+    mood_label: str
+    summary: str
+    recommended_total_position_pct: float
+    recommended_single_position_pct: float
+    indices: list[IndexQuote]
+    breadth: MarketBreadth | None = None
+    risk_flags: list[str] = Field(default_factory=list)
+    update_time: datetime
+    source: str
+
+
 class ScoreBreakdown(BaseModel):
     opportunity_score: int
     risk_score: int
@@ -87,6 +124,7 @@ class Diagnosis(BaseModel):
     trade_plan: dict[str, Any]
     strategy_version: str
     score_config_version: str
+    market_status: MarketStatus | None = None
     ai_commentary: str | None = None
 
 
@@ -102,4 +140,3 @@ class AnalyzeRequest(BaseModel):
 class CompareRequest(BaseModel):
     candidate_code: str = Field(min_length=6, max_length=6)
     include_ai: bool = False
-

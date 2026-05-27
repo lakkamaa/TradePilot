@@ -20,6 +20,17 @@
 - v0.1 优先保证可用性，新闻分析、龙虎榜分析、复杂规则引擎、完整策略版本管理等功能降低优先级。
 - 重点刷新时间为 10:30、12:00、14:30；如果只保留一个固定刷新点，优先 14:30。系统也需要支持用户随时手动触发分析。
 
+## 0.1 当前实现进展
+
+截至 2026-05-27，v0.1 已完成第一轮可用雏形：
+
+- 本地 FastAPI 后端、DuckDB 存储、Vue 前端已打通。
+- 已支持手动维护持仓和自选池。
+- 已支持多源行情兜底：东方财富、腾讯、新浪、Yahoo、AKShare、Tushare。
+- 已支持市场状态、单票诊断、持仓/自选池刷新、候选股换股比较。
+- 已接入 OpenAI 兼容格式的 AI API，AI 用于解释，不直接替代规则判断。
+- 交易预案已从简单止盈止损扩展为结构化预案卡，包括执行动作、触发条件、禁止操作、做 T 约束、仓位上限和复核点。
+
 ## 1. 背景与目标
 
 TradePilot v0.1 的目标不是做一个“自动选股赚钱机器”，而是做一个贴近个人短线交易习惯的辅助驾驶舱：围绕持仓股、自选股、朋友推荐股、意向买入股，在盘中和盘尾帮助完成比较、诊断、预案、仓位控制和复盘。
@@ -94,7 +105,7 @@ v0.1 只做轻量版本记录，不做复杂策略管理后台：
 ```text
 strategy_version: v0.1
 score_config_version: 2026-05-26
-risk_profile: balanced
+risk_profile: balanced_aggressive
 ```
 
 每次诊断记录都保存版本。后续调整参数时升级版本，避免历史记录无法解释。第一阶段只需要把版本字段存下来，不需要开发完整版本管理功能。
@@ -177,8 +188,8 @@ risk_profile: balanced
 
 初版指标：
 
-- 主要指数涨跌：上证指数、深证成指、创业板指、科创 50、沪深 300、中证 1000。
-- 涨跌家数。
+- 主要指数涨跌：上证指数、深证成指、创业板指、科创 50、沪深 300、中证 1000，当前通过腾讯行情获取。
+- 涨跌家数，优先通过东方财富列表采样获取；不可用时不阻塞系统，市场状态退化为指数判断。
 - 涨停/跌停数量。
 - 成交额变化。
 - 热门板块持续性，v0.1 可先做简化。
@@ -190,6 +201,7 @@ risk_profile: balanced
 - 市场情绪分：0 到 100。
 - 市场状态：强势、震荡、弱势、极弱。
 - 仓位约束：总仓位上限、单票仓位上限、新开仓限制。
+- 诊断预案会读取市场状态，在弱势或极弱环境下自动降低单票仓位建议。
 
 ### 4.3 持仓诊断模块
 
@@ -324,31 +336,52 @@ v0.1 可以输出：
 ```text
 stock_code
 stock_name
-plan_type: buy / hold / reduce / exit / switch
-valid_until
-entry_reason
+plan_type: no_data / watch / candidate / hold / hold_or_add / reduce
+plan_label
+stance
+primary_action
+current_price
+cost_price
+profit_pct
+current_position_pct
+target_position_pct
+max_position_pct
+max_position_value
+market_mood
+market_total_position_limit
+market_single_position_limit
 invalid_condition
 stop_loss_price
 take_profit_prices
-trailing_stop_condition
+trailing_stop_price
+entry_plan
+hold_plan
 add_position_condition
 reduce_position_condition
-no_trade_condition
-max_position_pct
-market_condition_required
-strategy_version
+take_profit_plan
+stop_loss_plan
+t_plan
+no_trade_conditions
+trigger_cards
+risk_controls
+next_checkpoints
+position_warning
+full_position_allowed
+full_position_requires_second_confirm
 ```
 
 示例：
 
 ```text
 计划：盘尾轻仓买入
-买入理由：板块强于市场，个股缩量回踩后重新站上 5 日线
+主动作：可作为候选买入，但必须先确认止损、仓位和隔日预案
 无效条件：跌破 5 日线且板块转弱
 止损：-3% 或跌破关键支撑
 止盈：第一目标 +5%，第二目标根据板块强度移动止盈
+做 T：仅使用已有可卖仓位，接回数量不得超过卖出数量
 禁止操作：若尾盘放量冲高回落，不追买
 仓位上限：总资金 15%
+复核点：10:30、12:00、14:30、执行前二次确认
 ```
 
 ### 4.8 换股决策模块
@@ -608,7 +641,7 @@ v0.1 采用配置文件管理评分参数和硬规则。
 ```yaml
 strategy_version: v0.1
 score_config_version: 2026-05-26
-risk_profile: balanced
+risk_profile: balanced_aggressive
 
 weights:
   trend: 0.25

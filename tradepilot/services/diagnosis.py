@@ -4,10 +4,12 @@ from datetime import datetime
 
 from tradepilot.core.config import Settings
 from tradepilot.database import Database
-from tradepilot.models import Diagnosis, Position
+from tradepilot.models import Diagnosis, MarketStatus, Position
 from tradepilot.providers.akshare_provider import AkshareProvider
 from tradepilot.services.llm import LlmClient
+from tradepilot.services.market import MarketService
 from tradepilot.services.scoring import StockScorer
+from tradepilot.services.trade_plan import TradePlanBuilder
 
 
 class DiagnosisService:
@@ -18,21 +20,25 @@ class DiagnosisService:
         scorer: StockScorer,
         settings: Settings,
         llm_client: LlmClient,
+        market_service: MarketService,
     ) -> None:
         self.db = db
         self.provider = provider
         self.scorer = scorer
         self.settings = settings
         self.llm_client = llm_client
+        self.market_service = market_service
+        self.trade_plan_builder = TradePlanBuilder(settings.account_equity, settings.refresh_times)
 
     async def diagnose(self, stock_code: str, include_ai: bool = False) -> Diagnosis:
         position = self._position_or_none(stock_code)
         stock_name = position.stock_name if position else self.db.find_stock_name(stock_code) or stock_code
         snapshot = self.provider.get_snapshot(stock_code, stock_name)
         score = self.scorer.score(snapshot.quote, snapshot.history, position)
+        market_status = self.market_service.get_market_status()
         quote_name = snapshot.quote.stock_name or stock_name
-        trade_plan = self._trade_plan(snapshot.quote.current_price, score, position)
-        explanation = self._explanation(score)
+        trade_plan = self.trade_plan_builder.build(snapshot.quote, score, position, market_status)
+        explanation = self._explanation(score, market_status)
 
         diagnosis = Diagnosis(
             stock_code=stock_code,
@@ -49,6 +55,7 @@ class DiagnosisService:
             trade_plan=trade_plan,
             strategy_version=self.settings.strategy_version,
             score_config_version=self.settings.score_config_version,
+            market_status=market_status,
         )
 
         if include_ai:
@@ -60,7 +67,7 @@ class DiagnosisService:
         self.db.save_diagnosis(diagnosis)
         return diagnosis
 
-    async def analyze_all(self, include_ai: bool = False) -> dict[str, list[Diagnosis]]:
+    async def analyze_all(self, include_ai: bool = False) -> dict[str, object]:
         positions = self.db.list_positions()
         watchlist = self.db.list_watchlist()
         position_codes = {item.stock_code for item in positions}
@@ -72,7 +79,11 @@ class DiagnosisService:
             if item.stock_code not in position_codes
         ]
         watchlist_diagnoses.sort(key=lambda item: (item.opportunity_score - item.risk_score), reverse=True)
-        return {"positions": position_diagnoses, "watchlist": watchlist_diagnoses}
+        return {
+            "market": self.market_service.get_market_status(),
+            "positions": position_diagnoses,
+            "watchlist": watchlist_diagnoses,
+        }
 
     async def compare(self, candidate_code: str, include_ai: bool = False) -> dict[str, object]:
         candidate = await self.diagnose(candidate_code, include_ai=include_ai)
@@ -84,10 +95,19 @@ class DiagnosisService:
         weakest_edge = (weakest.opportunity_score - weakest.risk_score) if weakest else 0
         edge_gap = candidate_edge - weakest_edge
 
-        if candidate.risk_score >= 70:
+        market_status = self.market_service.get_market_status()
+        candidate_plan_type = str(candidate.trade_plan.get("plan_type", "watch"))
+        candidate_max_position = float(candidate.trade_plan.get("max_position_pct") or 0)
+        if market_status.mood == "very_weak" and candidate_max_position <= 0:
+            decision = "市场极弱，候选股暂不满足换入预案，先观察不主动换仓"
+        elif market_status.mood in {"weak", "very_weak"} and candidate.risk_score >= 55:
+            decision = "市场偏弱且候选股风险不低，不建议主动换入"
+        elif candidate.risk_score >= 70:
             decision = "不建议换入，候选股风险偏高"
-        elif edge_gap >= 18:
+        elif edge_gap >= 18 and candidate_plan_type == "candidate" and candidate_max_position > 0:
             decision = "可作为换股候选，但仍需按预案和仓位约束执行"
+        elif edge_gap >= 18:
+            decision = "候选股相对更强，但当前预案不支持立即换入，等待触发条件"
         elif edge_gap >= 8:
             decision = "优势不够明显，适合观察或小仓试错"
         else:
@@ -99,6 +119,7 @@ class DiagnosisService:
             "weakest_holding": weakest,
             "edge_gap": edge_gap,
             "decision": decision,
+            "market": market_status,
         }
 
     def _position_or_none(self, stock_code: str) -> Position | None:
@@ -107,35 +128,10 @@ class DiagnosisService:
                 return item
         return None
 
-    def _trade_plan(self, current_price: float | None, score, position: Position | None) -> dict[str, object]:
-        plan_type = "hold" if position else "watch"
-        if score.action in {"REDUCE", "EXIT"}:
-            plan_type = "reduce"
-        elif score.action in {"SWITCH_CANDIDATE", "ADD"}:
-            plan_type = "candidate"
-
-        max_position_pct = 1.0 if score.risk_score <= 55 and score.opportunity_score >= 75 else 0.3
-        if score.risk_score >= 70:
-            max_position_pct = 0.0 if not position else 0.2
-
-        return {
-            "plan_type": plan_type,
-            "current_price": current_price,
-            "stop_loss_price": score.stop_loss_price,
-            "take_profit_prices": score.take_profit_prices,
-            "max_position_pct": max_position_pct,
-            "invalid_condition": "跌破止损价、关键均线失守或市场情绪明显转弱",
-            "add_position_condition": score.add_position_condition,
-            "reduce_position_condition": score.reduce_position_condition,
-            "no_trade_condition": score.no_trade_condition,
-            "full_position_requires_second_confirm": True,
-        }
-
-    def _explanation(self, score) -> str:
+    def _explanation(self, score, market_status: MarketStatus) -> str:
         risk_text = "、".join(score.risk_flags) if score.risk_flags else "暂无明显硬风险"
         return (
             f"评级为{score.rating}，建议动作为 {score.action}。"
             f"机会分 {score.opportunity_score}，风险分 {score.risk_score}。"
-            f"主要风险：{risk_text}。"
+            f"市场状态：{market_status.mood_label}。主要风险：{risk_text}。"
         )
-

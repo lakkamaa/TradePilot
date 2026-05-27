@@ -10,9 +10,10 @@ import {
 } from "lucide-vue-next";
 
 import { api } from "./api";
-import type { AnalyzeResponse, CompareResponse, Diagnosis, Position, SettingsStatus, WatchlistItem } from "./types";
+import type { AnalyzeResponse, CompareResponse, Diagnosis, MarketStatus, Position, SettingsStatus, WatchlistItem } from "./types";
 
 const settings = ref<SettingsStatus | null>(null);
+const market = ref<MarketStatus | null>(null);
 const positions = ref<Position[]>([]);
 const watchlist = ref<WatchlistItem[]>([]);
 const analysis = ref<AnalyzeResponse | null>(null);
@@ -35,8 +36,14 @@ const sortedWatchlistDiagnostics = computed(() => {
 
 async function bootstrap() {
   await withLoading(async () => {
-    const [status, positionItems, watchItems] = await Promise.all([api.settings(), api.positions(), api.watchlist()]);
+    const [status, marketStatus, positionItems, watchItems] = await Promise.all([
+      api.settings(),
+      api.market(),
+      api.positions(),
+      api.watchlist()
+    ]);
     settings.value = status;
+    market.value = marketStatus;
     positions.value = positionItems;
     watchlist.value = watchItems;
   });
@@ -45,18 +52,21 @@ async function bootstrap() {
 async function analyze() {
   await withLoading(async () => {
     analysis.value = await api.analyze(includeAi.value);
+    market.value = analysis.value.market;
   });
 }
 
 async function diagnose() {
   await withLoading(async () => {
     selectedDiagnosis.value = await api.diagnose(diagnoseForm.stockCode, includeAi.value);
+    market.value = selectedDiagnosis.value.market_status || market.value;
   });
 }
 
 async function compare() {
   await withLoading(async () => {
     compareResult.value = await api.compare(compareForm.candidateCode, includeAi.value);
+    market.value = compareResult.value.market || market.value;
   });
 }
 
@@ -112,6 +122,23 @@ function formatNumber(value?: number | null, digits = 2) {
   return value.toFixed(digits);
 }
 
+function formatPercent(value?: number | null, digits = 0) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+function marketMoodClass(mood?: string) {
+  if (mood === "strong") return "mood strong";
+  if (mood === "weak" || mood === "very_weak") return "mood weak";
+  return "mood neutral";
+}
+
+function breadthText(status?: MarketStatus | null) {
+  const breadth = status?.breadth;
+  if (!breadth || !breadth.total_count) return "不可用";
+  return `${breadth.rising_count} / ${breadth.falling_count}`;
+}
+
 function scoreClass(value: number, kind: "opportunity" | "risk") {
   if (kind === "opportunity") return value >= 70 ? "score good" : value >= 55 ? "score medium" : "score weak";
   return value >= 70 ? "score weak" : value >= 55 ? "score medium" : "score good";
@@ -141,20 +168,32 @@ onMounted(bootstrap);
 
     <section class="status-strip">
       <div>
-        <span>数据</span>
-        <strong>{{ settings?.has_tushare ? "Tushare 已配置" : "Tushare 未配置" }}</strong>
+        <span>市场</span>
+        <strong :class="marketMoodClass(market?.mood)">{{ market?.mood_label || "加载中" }} · {{ market?.score ?? "-" }}</strong>
       </div>
       <div>
-        <span>AI</span>
-        <strong>{{ settings?.has_llm ? "已配置" : "未配置" }}</strong>
+        <span>总仓位上限</span>
+        <strong>{{ formatPercent(market?.recommended_total_position_pct) }}</strong>
+      </div>
+      <div>
+        <span>上涨/下跌</span>
+        <strong>{{ breadthText(market) }}</strong>
       </div>
       <div>
         <span>刷新点</span>
         <strong>{{ settings?.refresh_times.join(" / ") || "-" }}</strong>
       </div>
+    </section>
+
+    <section v-if="market" class="market-panel">
       <div>
-        <span>策略</span>
-        <strong>{{ settings?.strategy_version || "-" }}</strong>
+        <h2>市场状态</h2>
+        <p>{{ market.summary }}</p>
+      </div>
+      <div class="index-list">
+        <span v-for="item in market.indices" :key="item.code" :class="{ up: (item.pct_change || 0) >= 0, down: (item.pct_change || 0) < 0 }">
+          {{ item.name }} {{ formatNumber(item.pct_change) }}%
+        </span>
       </div>
     </section>
 
@@ -349,6 +388,28 @@ export default {
           if (value === null || value === undefined || Number.isNaN(value)) return "-";
           return value.toFixed(digits);
         },
+        formatPercent(value?: number | null, digits = 0) {
+          if (value === null || value === undefined || Number.isNaN(value)) return "-";
+          return `${(value * 100).toFixed(digits)}%`;
+        },
+        formatPlanPrices(values?: number[] | null) {
+          if (!Array.isArray(values) || values.length === 0) return "-";
+          return values.map((value) => value.toFixed(2)).join(" / ");
+        },
+        planItems(value: unknown): any[] {
+          return Array.isArray(value) ? value : [];
+        },
+        priorityLabel(priority?: string) {
+          const labels: Record<string, string> = {
+            high: "高",
+            medium: "中",
+            low: "低"
+          };
+          return labels[priority || ""] || "-";
+        },
+        priorityClass(priority?: string) {
+          return ["priority", priority || "medium"];
+        },
         scoreClass(value: number, kind: "opportunity" | "risk") {
           if (kind === "opportunity") return value >= 70 ? "score good" : value >= 55 ? "score medium" : "score weak";
           return value >= 70 ? "score weak" : value >= 55 ? "score medium" : "score good";
@@ -378,9 +439,59 @@ export default {
           <ul v-if="!compact">
             <li v-for="reason in diagnosis.reasons" :key="reason">{{ reason }}</li>
           </ul>
-          <div class="plan">
+          <div class="plan plan-summary">
+            <span>{{ diagnosis.trade_plan.plan_label || diagnosis.trade_plan.plan_type }}</span>
+            <span>{{ diagnosis.trade_plan.stance }}</span>
+            <span>上限 {{ formatPercent(diagnosis.trade_plan.max_position_pct) }}</span>
+            <span>金额 {{ formatNumber(diagnosis.trade_plan.max_position_value, 0) }}</span>
+            <span v-if="diagnosis.trade_plan.current_position_pct !== null && diagnosis.trade_plan.current_position_pct !== undefined">
+              当前 {{ formatPercent(diagnosis.trade_plan.current_position_pct) }}
+            </span>
+          </div>
+          <p class="plan-action">{{ diagnosis.trade_plan.primary_action }}</p>
+          <div class="plan plan-levels">
             <span>止损 {{ formatNumber(diagnosis.trade_plan.stop_loss_price) }}</span>
-            <span>仓位 {{ formatNumber((diagnosis.trade_plan.max_position_pct || 0) * 100, 0) }}%</span>
+            <span>止盈 {{ formatPlanPrices(diagnosis.trade_plan.take_profit_prices) }}</span>
+            <span v-if="diagnosis.trade_plan.trailing_stop_price">移动 {{ formatNumber(diagnosis.trade_plan.trailing_stop_price) }}</span>
+          </div>
+          <p v-if="!compact && diagnosis.trade_plan.position_warning" class="plan-warning">
+            {{ diagnosis.trade_plan.position_warning }}
+          </p>
+          <div v-if="!compact" class="plan-detail">
+            <div class="plan-section">
+              <strong>执行预案</strong>
+              <p>{{ diagnosis.trade_plan.entry_plan }}</p>
+              <p>{{ diagnosis.trade_plan.hold_plan }}</p>
+              <p>{{ diagnosis.trade_plan.t_plan }}</p>
+            </div>
+            <div class="trigger-list">
+              <div v-for="trigger in planItems(diagnosis.trade_plan.trigger_cards)" :key="trigger.title" class="trigger-item">
+                <span :class="priorityClass(trigger.priority)">{{ priorityLabel(trigger.priority) }}</span>
+                <strong>{{ trigger.title }}</strong>
+                <p>{{ trigger.condition }}</p>
+                <small>{{ trigger.action }}</small>
+              </div>
+            </div>
+            <div class="plan-section split">
+              <div>
+                <strong>禁止操作</strong>
+                <ul>
+                  <li v-for="condition in planItems(diagnosis.trade_plan.no_trade_conditions)" :key="condition">{{ condition }}</li>
+                </ul>
+              </div>
+              <div>
+                <strong>风控约束</strong>
+                <ul>
+                  <li v-for="control in planItems(diagnosis.trade_plan.risk_controls)" :key="control">{{ control }}</li>
+                </ul>
+              </div>
+            </div>
+            <div class="plan-section">
+              <strong>复核点</strong>
+              <div class="checkpoint-list">
+                <span v-for="checkpoint in planItems(diagnosis.trade_plan.next_checkpoints)" :key="checkpoint">{{ checkpoint }}</span>
+              </div>
+            </div>
           </div>
           <p v-if="diagnosis.ai_commentary" class="ai-text">
             {{ diagnosis.ai_commentary }}

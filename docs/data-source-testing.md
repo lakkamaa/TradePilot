@@ -50,6 +50,19 @@ uv run python scripts/check_data_sources.py --stock 601988
 - `tradepilot provider path`：TradePilot 当前实际取数路径是否可用。
 - `tushare daily permission`：Tushare 日线权限是否可用。
 
+市场状态接口：
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/market/status
+```
+
+当前市场状态主要依赖：
+
+- 腾讯行情：指数涨跌。
+- 东方财富列表：涨跌家数或样本涨跌家数。
+
+如果东方财富列表接口不稳定，`breadth.status` 会显示错误或采样状态，但系统仍会使用指数数据给出市场状态和仓位约束。
+
 ## 2. 结果解读
 
 如果出现：
@@ -151,7 +164,7 @@ Invoke-RestMethod `
   -Body '{"stock_code":"603002","include_ai":false}'
 ```
 
-如果返回里的 `quote.source` 是 `sina`，说明 AKShare 不可用时已走新浪兜底。
+如果返回里的 `quote.source` 是 `tencent`、`sina` 或 `yahoo`，说明东方财富或 AKShare 不稳定时已走对应兜底源。
 
 ## 5. 后续优化方向
 

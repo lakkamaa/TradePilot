@@ -6,9 +6,15 @@ from tradepilot.core.config import Settings
 from tradepilot.database import Database
 from tradepilot.models import AnalyzeRequest, CompareRequest, DiagnoseRequest, PositionIn, WatchlistItemIn
 from tradepilot.services.diagnosis import DiagnosisService
+from tradepilot.services.market import MarketService
 
 
-def create_router(db: Database, settings: Settings, diagnosis_service: DiagnosisService) -> APIRouter:
+def create_router(
+    db: Database,
+    settings: Settings,
+    diagnosis_service: DiagnosisService,
+    market_service: MarketService,
+) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.get("/health")
@@ -37,6 +43,10 @@ def create_router(db: Database, settings: Settings, diagnosis_service: Diagnosis
     @router.get("/watchlist")
     def list_watchlist():
         return db.list_watchlist()
+
+    @router.get("/market/status")
+    def market_status(force_refresh: bool = False):
+        return market_service.get_market_status(force_refresh=force_refresh)
 
     @router.post("/watchlist")
     def upsert_watchlist_item(item: WatchlistItemIn):

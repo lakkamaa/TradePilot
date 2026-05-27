@@ -2,6 +2,7 @@ import type {
   AnalyzeResponse,
   CompareResponse,
   Diagnosis,
+  MarketStatus,
   Position,
   SettingsStatus,
   WatchlistItem
@@ -21,6 +22,7 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   settings: () => request<SettingsStatus>("/api/settings/status"),
+  market: (forceRefresh = false) => request<MarketStatus>(`/api/market/status?force_refresh=${forceRefresh ? "true" : "false"}`),
   positions: () => request<Position[]>("/api/positions"),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
   analyze: (includeAi: boolean) =>
@@ -49,4 +51,3 @@ export const api = {
       body: JSON.stringify(payload)
     })
 };
-

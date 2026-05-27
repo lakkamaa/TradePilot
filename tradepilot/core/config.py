@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     database_path: Path = Path("data/tradepilot.duckdb")
     strategy_version: str = "v0.1"
     score_config_version: str = "2026-05-26"
+    account_equity: float = 33000.0
+    risk_profile: str = "balanced_aggressive"
 
     tushare_token: SecretStr | None = None
     jqdata_username: str | None = None
@@ -46,4 +48,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

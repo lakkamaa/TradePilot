@@ -15,6 +15,7 @@ from tradepilot.providers.tushare_provider import TushareProvider
 from tradepilot.providers.yahoo_provider import YahooProvider
 from tradepilot.services.diagnosis import DiagnosisService
 from tradepilot.services.llm import LlmClient
+from tradepilot.services.market import MarketService
 from tradepilot.services.scoring import StockScorer
 
 
@@ -34,7 +35,8 @@ def create_app() -> FastAPI:
     )
     scorer = StockScorer()
     llm_client = LlmClient(settings)
-    diagnosis_service = DiagnosisService(db, provider, scorer, settings, llm_client)
+    market_service = MarketService()
+    diagnosis_service = DiagnosisService(db, provider, scorer, settings, llm_client, market_service)
 
     app = FastAPI(title=settings.app_name)
     app.add_middleware(
@@ -44,7 +46,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.include_router(create_router(db, settings, diagnosis_service))
+    app.include_router(create_router(db, settings, diagnosis_service, market_service))
     return app
 
 

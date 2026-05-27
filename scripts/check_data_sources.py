@@ -23,6 +23,7 @@ from tradepilot.providers.sina_provider import SinaProvider
 from tradepilot.providers.tencent_provider import TencentProvider
 from tradepilot.providers.tushare_provider import TushareProvider
 from tradepilot.providers.yahoo_provider import YahooProvider
+from tradepilot.services.market import MarketService
 
 
 @dataclass
@@ -191,6 +192,15 @@ def check_tradepilot_provider(stock_code: str) -> str:
     return f"source={snapshot.quote.source}, price={snapshot.quote.current_price}, history_rows={history_rows}, status={snapshot.quote.status}"
 
 
+def check_market_status() -> str:
+    status = MarketService(cache_seconds=0).get_market_status(force_refresh=True)
+    breadth = status.breadth
+    breadth_text = "none"
+    if breadth:
+        breadth_text = f"{breadth.rising_count}/{breadth.falling_count}, {breadth.status}"
+    return f"mood={status.mood_label}, score={status.score}, total_limit={status.recommended_total_position_pct}, breadth={breadth_text}"
+
+
 def check_tushare_daily(stock_code: str) -> str:
     provider = TushareProvider(get_settings())
     if not provider.available():
@@ -227,6 +237,7 @@ def main() -> int:
         ("sina quote fallback", lambda: check_sina_quote(args.stock)),
         ("sina daily fallback", lambda: check_sina_daily(args.stock)),
         ("tradepilot provider path", lambda: check_tradepilot_provider(args.stock)),
+        ("tradepilot market status", check_market_status),
         ("tushare daily permission", lambda: check_tushare_daily(args.stock)),
     ]
 
