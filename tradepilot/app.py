@@ -8,8 +8,11 @@ from tradepilot.core.config import get_settings
 from tradepilot.database import Database
 from tradepilot.providers.akshare_provider import AkshareProvider
 from tradepilot.providers.composite_provider import CompositeMarketProvider
+from tradepilot.providers.eastmoney_provider import EastmoneyProvider
 from tradepilot.providers.sina_provider import SinaProvider
+from tradepilot.providers.tencent_provider import TencentProvider
 from tradepilot.providers.tushare_provider import TushareProvider
+from tradepilot.providers.yahoo_provider import YahooProvider
 from tradepilot.services.diagnosis import DiagnosisService
 from tradepilot.services.llm import LlmClient
 from tradepilot.services.scoring import StockScorer
@@ -21,7 +24,14 @@ def create_app() -> FastAPI:
     db.init_schema()
     db.seed_initial_data()
 
-    provider = CompositeMarketProvider(AkshareProvider(), SinaProvider(), TushareProvider(settings))
+    provider = CompositeMarketProvider(
+        EastmoneyProvider(),
+        TencentProvider(),
+        SinaProvider(),
+        YahooProvider(),
+        AkshareProvider(),
+        TushareProvider(settings),
+    )
     scorer = StockScorer()
     llm_client = LlmClient(settings)
     diagnosis_service = DiagnosisService(db, provider, scorer, settings, llm_client)

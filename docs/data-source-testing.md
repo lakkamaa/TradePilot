@@ -3,12 +3,19 @@
 TradePilot v0.1 当前数据源策略：
 
 ```text
-优先：AKShare
-兜底：新浪行情
+优先：东方财富直连、腾讯行情
+兜底：新浪行情、Yahoo Finance
+增强：AKShare
 备选：Tushare Pro、JQData、其他付费源
 ```
 
 AKShare 不是单一数据源，它是很多公开网页和接口的 Python 封装。A 股实时行情、日线和分钟线中有不少接口依赖东方财富。如果当前网络环境、代理、证书或目标接口限制导致东方财富链路失败，AKShare 对应函数也会失败。
+
+因此 v0.1 不再把 AKShare 当作唯一取数入口。指定股票的持仓诊断、单票诊断和换股比较优先走轻量直连 Provider：
+
+```text
+EastmoneyProvider -> TencentProvider -> SinaProvider -> YahooProvider -> AkshareProvider -> TushareProvider
+```
 
 ## 1. 一键检测
 
@@ -29,6 +36,12 @@ uv run python scripts/check_data_sources.py --stock 601988
 
 - `environment proxy keys`：是否存在代理环境变量。
 - `eastmoney direct http`：直接访问东方财富接口是否可用。
+- `eastmoney quote direct`：东方财富单票实时快照是否可用。
+- `eastmoney daily direct`：东方财富单票日 K 是否可用。
+- `tencent quote`：腾讯单票实时快照是否可用。
+- `tencent daily`：腾讯单票日 K 是否可用。
+- `yahoo quote`：Yahoo Finance 单票快照是否可用。
+- `yahoo daily`：Yahoo Finance 单票日 K 是否可用。
 - `akshare spot eastmoney`：AKShare 全市场实时行情是否可用。
 - `akshare daily eastmoney`：AKShare 日 K 是否可用。
 - `akshare minute eastmoney`：AKShare 分钟 K 是否可用。
@@ -42,15 +55,14 @@ uv run python scripts/check_data_sources.py --stock 601988
 如果出现：
 
 ```text
+eastmoney quote direct: OK
+tencent quote: OK
+yahoo quote: OK
 akshare spot eastmoney: FAIL
-akshare daily eastmoney: FAIL
-akshare minute eastmoney: FAIL
-sina quote fallback: OK
-sina daily fallback: OK
 tradepilot provider path: OK
 ```
 
-说明 AKShare 的东方财富链路不可用，但 TradePilot 仍可通过新浪兜底完成持仓和自选股的基础诊断。
+说明 AKShare 的东方财富封装层不可用，但 TradePilot 仍可通过直连东方财富、腾讯、Yahoo 或新浪完成持仓和自选股的基础诊断。
 
 影响较大的功能：
 
@@ -143,7 +155,7 @@ Invoke-RestMethod `
 
 ## 5. 后续优化方向
 
-- 增加自研东方财富 HTTP Provider，用 `httpx` 直接访问，绕过 AKShare 某些封装层问题。
-- 增加更多免费兜底源，例如新浪、腾讯行情、交易所公开数据。
+- 增加更多免费兜底源，例如 MSN 财经、交易所公开数据。
+- 增加分钟线 Provider 的多源兜底。
 - 对 AKShare 接口做健康检查和熔断，避免刷新全部诊断时长时间卡住。
 - 对不同数据源标注实时性、更新时间和可信度。

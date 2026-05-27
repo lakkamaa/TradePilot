@@ -18,8 +18,11 @@ if str(ROOT) not in sys.path:
 
 from tradepilot.core.config import get_settings
 from tradepilot.providers.akshare_provider import AkshareProvider
+from tradepilot.providers.eastmoney_provider import EastmoneyProvider
 from tradepilot.providers.sina_provider import SinaProvider
+from tradepilot.providers.tencent_provider import TencentProvider
 from tradepilot.providers.tushare_provider import TushareProvider
+from tradepilot.providers.yahoo_provider import YahooProvider
 
 
 @dataclass
@@ -122,6 +125,48 @@ def check_sina_quote(stock_code: str) -> str:
     return f"price={quote.current_price}, pct={quote.pct_change}, status={quote.status}"
 
 
+def check_eastmoney_quote(stock_code: str) -> str:
+    quote = EastmoneyProvider().get_quote(stock_code)
+    if quote.current_price is None:
+        raise RuntimeError(quote.status)
+    return f"price={quote.current_price}, pct={quote.pct_change}, status={quote.status}"
+
+
+def check_eastmoney_daily(stock_code: str) -> str:
+    frame = EastmoneyProvider().get_daily_history(stock_code, days=20)
+    if frame is None or frame.empty:
+        raise RuntimeError("empty dataframe")
+    return f"rows={len(frame)}, latest_close={frame.iloc[-1]['收盘']}"
+
+
+def check_tencent_quote(stock_code: str) -> str:
+    quote = TencentProvider().get_quote(stock_code)
+    if quote.current_price is None:
+        raise RuntimeError(quote.status)
+    return f"price={quote.current_price}, pct={quote.pct_change}, status={quote.status}"
+
+
+def check_tencent_daily(stock_code: str) -> str:
+    frame = TencentProvider().get_daily_history(stock_code, days=20)
+    if frame is None or frame.empty:
+        raise RuntimeError("empty dataframe")
+    return f"rows={len(frame)}, latest_close={frame.iloc[-1]['收盘']}"
+
+
+def check_yahoo_quote(stock_code: str) -> str:
+    quote = YahooProvider().get_quote(stock_code)
+    if quote.current_price is None:
+        raise RuntimeError(quote.status)
+    return f"price={quote.current_price}, pct={quote.pct_change}, status={quote.status}"
+
+
+def check_yahoo_daily(stock_code: str) -> str:
+    frame = YahooProvider().get_daily_history(stock_code, days=20)
+    if frame is None or frame.empty:
+        raise RuntimeError("empty dataframe")
+    return f"rows={len(frame)}, latest_close={frame.iloc[-1]['收盘']}"
+
+
 def check_sina_daily(stock_code: str) -> str:
     frame = SinaProvider().get_daily_history(stock_code, days=20)
     if frame is None or frame.empty:
@@ -130,13 +175,20 @@ def check_sina_daily(stock_code: str) -> str:
 
 
 def check_tradepilot_provider(stock_code: str) -> str:
-    snapshot = AkshareProvider(cache_seconds=30).get_snapshot(stock_code)
+    from tradepilot.providers.composite_provider import CompositeMarketProvider
+
+    snapshot = CompositeMarketProvider(
+        EastmoneyProvider(),
+        TencentProvider(),
+        SinaProvider(),
+        YahooProvider(),
+        AkshareProvider(cache_seconds=30),
+        TushareProvider(get_settings()),
+    ).get_snapshot(stock_code)
     if snapshot.quote.current_price is None:
-        fallback = SinaProvider().get_snapshot(stock_code)
-        if fallback.quote.current_price is None:
-            raise RuntimeError(f"akshare={snapshot.quote.status}; sina={fallback.quote.status}")
-        return f"fallback=sina, price={fallback.quote.current_price}, akshare_status={snapshot.quote.status}"
-    return f"source=akshare, price={snapshot.quote.current_price}"
+        raise RuntimeError(snapshot.quote.status)
+    history_rows = len(snapshot.history) if snapshot.history is not None else 0
+    return f"source={snapshot.quote.source}, price={snapshot.quote.current_price}, history_rows={history_rows}, status={snapshot.quote.status}"
 
 
 def check_tushare_daily(stock_code: str) -> str:
@@ -163,6 +215,12 @@ def main() -> int:
     checks: list[tuple[str, Callable[[], str]]] = [
         ("environment proxy keys", check_proxy_env),
         ("eastmoney direct http", check_eastmoney_http),
+        ("eastmoney quote direct", lambda: check_eastmoney_quote(args.stock)),
+        ("eastmoney daily direct", lambda: check_eastmoney_daily(args.stock)),
+        ("tencent quote", lambda: check_tencent_quote(args.stock)),
+        ("tencent daily", lambda: check_tencent_daily(args.stock)),
+        ("yahoo quote", lambda: check_yahoo_quote(args.stock)),
+        ("yahoo daily", lambda: check_yahoo_daily(args.stock)),
         ("akshare spot eastmoney", lambda: check_akshare_spot(args.stock)),
         ("akshare daily eastmoney", lambda: check_akshare_daily(args.stock)),
         ("akshare minute eastmoney", lambda: check_akshare_minute(args.stock)),
