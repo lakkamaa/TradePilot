@@ -128,6 +128,14 @@ class DiagnosisService:
                 return item
         return None
 
+    def resolve_stock_name(self, stock_code: str) -> str:
+        known_name = self.db.find_stock_name(stock_code)
+        if known_name:
+            return known_name
+
+        snapshot = self.provider.get_snapshot(stock_code, stock_code)
+        return snapshot.quote.stock_name or stock_code
+
     def _explanation(self, score, market_status: MarketStatus) -> str:
         risk_text = "、".join(score.risk_flags) if score.risk_flags else "暂无明显硬风险"
         return (

@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 
 from tradepilot.core.config import Settings
 from tradepilot.database import Database
-from tradepilot.models import AnalyzeRequest, CompareRequest, DiagnoseRequest, PositionIn, WatchlistItemIn
+from tradepilot.models import AnalyzeRequest, CompareRequest, DiagnoseRequest, PositionIn, TradeRecordIn, WatchlistItemIn
 from tradepilot.services.diagnosis import DiagnosisService
 from tradepilot.services.market import MarketService
 
@@ -38,7 +38,25 @@ def create_router(
 
     @router.post("/positions")
     def upsert_position(item: PositionIn):
-        return db.upsert_position(item)
+        try:
+            stock_name = item.stock_name or diagnosis_service.resolve_stock_name(item.stock_code)
+            return db.upsert_position(item.model_copy(update={"stock_name": stock_name}))
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    @router.get("/trades")
+    def list_trades(limit: int = 30):
+        return db.list_trade_records(limit=max(1, min(limit, 200)))
+
+    @router.post("/trades")
+    def record_trade(item: TradeRecordIn):
+        try:
+            stock_name = item.stock_name or diagnosis_service.resolve_stock_name(item.stock_code)
+            return db.record_trade(item, stock_name)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @router.get("/watchlist")
     def list_watchlist():
@@ -50,7 +68,18 @@ def create_router(
 
     @router.post("/watchlist")
     def upsert_watchlist_item(item: WatchlistItemIn):
-        return db.upsert_watchlist_item(item)
+        try:
+            stock_name = item.stock_name or diagnosis_service.resolve_stock_name(item.stock_code)
+            return db.upsert_watchlist_item(item.model_copy(update={"stock_name": stock_name}))
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    @router.delete("/watchlist/{stock_code}")
+    def delete_watchlist_item(stock_code: str):
+        try:
+            return db.deactivate_watchlist_item(stock_code)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @router.post("/diagnose")
     async def diagnose(request: DiagnoseRequest):

@@ -8,7 +8,16 @@ from typing import Any
 import duckdb
 
 from tradepilot.core.seed_data import INITIAL_POSITIONS, INITIAL_WATCHLIST
-from tradepilot.models import Diagnosis, Position, PositionIn, WatchlistItem, WatchlistItemIn
+from tradepilot.models import (
+    Diagnosis,
+    Position,
+    PositionIn,
+    TradeRecord,
+    TradeRecordIn,
+    TradeRecordResult,
+    WatchlistItem,
+    WatchlistItemIn,
+)
 
 
 class Database:
@@ -75,6 +84,26 @@ class Database:
                 )
                 """
             )
+            conn.execute(
+                """
+                create table if not exists trade_records (
+                    id varchar primary key,
+                    stock_code varchar not null,
+                    stock_name varchar not null,
+                    side varchar not null,
+                    price double not null,
+                    quantity integer not null,
+                    amount double not null,
+                    trade_time timestamp not null,
+                    execution_type varchar not null,
+                    notes varchar,
+                    realized_pnl double,
+                    position_after_quantity integer not null,
+                    position_after_cost_price double,
+                    created_at timestamp not null default current_timestamp
+                )
+                """
+            )
 
     def seed_initial_data(self) -> None:
         with self.connect() as conn:
@@ -90,6 +119,8 @@ class Database:
                 self.upsert_watchlist_item(WatchlistItemIn(**item))
 
     def upsert_position(self, item: PositionIn) -> Position:
+        if not item.stock_name:
+            raise ValueError("stock_name is required after name resolution")
         record_id = str(uuid.uuid4())
         with self.connect() as conn:
             existing = conn.execute(
@@ -140,7 +171,158 @@ class Database:
         )
         return [Position(**row) for row in rows]
 
+    def record_trade(self, item: TradeRecordIn, stock_name: str) -> TradeRecordResult:
+        record_id = str(uuid.uuid4())
+        trade_time = item.trade_time
+        amount = round(item.price * item.quantity, 2)
+        realized_pnl: float | None = None
+
+        with self.connect() as conn:
+            position_row = conn.execute(
+                """
+                select id, stock_code, stock_name, cost_price, quantity, original_reason, active, opened_at
+                from positions
+                where stock_code = ?
+                """,
+                [item.stock_code],
+            ).fetchone()
+
+            if item.side == "BUY":
+                if position_row and position_row[6] and int(position_row[4]) > 0:
+                    existing_quantity = int(position_row[4])
+                    existing_cost = float(position_row[3])
+                    new_quantity = existing_quantity + item.quantity
+                    new_cost = round(
+                        (existing_cost * existing_quantity + item.price * item.quantity) / new_quantity,
+                        4,
+                    )
+                    conn.execute(
+                        """
+                        update positions
+                        set stock_name = ?, cost_price = ?, quantity = ?, active = true,
+                            original_reason = coalesce(original_reason, ?),
+                            updated_at = current_timestamp
+                        where stock_code = ?
+                        """,
+                        [stock_name, new_cost, new_quantity, item.notes, item.stock_code],
+                    )
+                elif position_row:
+                    new_quantity = item.quantity
+                    new_cost = round(item.price, 4)
+                    conn.execute(
+                        """
+                        update positions
+                        set stock_name = ?, cost_price = ?, quantity = ?, original_reason = ?,
+                            active = true, opened_at = current_timestamp, updated_at = current_timestamp
+                        where stock_code = ?
+                        """,
+                        [stock_name, new_cost, new_quantity, item.notes, item.stock_code],
+                    )
+                else:
+                    new_quantity = item.quantity
+                    new_cost = round(item.price, 4)
+                    conn.execute(
+                        """
+                        insert into positions (id, stock_code, stock_name, cost_price, quantity, original_reason)
+                        values (?, ?, ?, ?, ?, ?)
+                        """,
+                        [str(uuid.uuid4()), item.stock_code, stock_name, new_cost, new_quantity, item.notes],
+                    )
+            else:
+                if not position_row or not position_row[6] or int(position_row[4]) <= 0:
+                    raise ValueError(f"当前没有可卖持仓：{item.stock_code}")
+
+                existing_quantity = int(position_row[4])
+                existing_cost = float(position_row[3])
+                if item.quantity > existing_quantity:
+                    raise ValueError(f"卖出数量 {item.quantity} 超过当前持仓 {existing_quantity}")
+
+                new_quantity = existing_quantity - item.quantity
+                new_cost = existing_cost if new_quantity > 0 else existing_cost
+                realized_pnl = round((item.price - existing_cost) * item.quantity, 2)
+                conn.execute(
+                    """
+                    update positions
+                    set quantity = ?, active = ?, updated_at = current_timestamp
+                    where stock_code = ?
+                    """,
+                    [new_quantity, new_quantity > 0, item.stock_code],
+                )
+
+            position_after = conn.execute(
+                """
+                select id, stock_code, stock_name, cost_price, quantity, original_reason, active, opened_at
+                from positions
+                where stock_code = ?
+                """,
+                [item.stock_code],
+            ).fetchone()
+            position_after_quantity = int(position_after[4]) if position_after else 0
+            position_after_cost = float(position_after[3]) if position_after else None
+
+            conn.execute(
+                """
+                insert into trade_records (
+                    id, stock_code, stock_name, side, price, quantity, amount, trade_time,
+                    execution_type, notes, realized_pnl, position_after_quantity,
+                    position_after_cost_price
+                )
+                values (?, ?, ?, ?, ?, ?, ?, coalesce(?, current_timestamp), ?, ?, ?, ?, ?)
+                """,
+                [
+                    record_id,
+                    item.stock_code,
+                    stock_name,
+                    item.side,
+                    item.price,
+                    item.quantity,
+                    amount,
+                    trade_time,
+                    item.execution_type,
+                    item.notes,
+                    realized_pnl,
+                    position_after_quantity,
+                    position_after_cost,
+                ],
+            )
+
+        return TradeRecordResult(
+            record=self.get_trade_record(record_id),
+            position=self.get_position(item.stock_code),
+        )
+
+    def get_trade_record(self, record_id: str) -> TradeRecord:
+        rows = self._fetch_dicts(
+            """
+            select id, stock_code, stock_name, side, price, quantity, amount, trade_time,
+                   execution_type, notes, realized_pnl, position_after_quantity,
+                   position_after_cost_price, created_at
+            from trade_records
+            where id = ?
+            """,
+            [record_id],
+        )
+        if not rows:
+            raise KeyError(f"Trade record not found: {record_id}")
+        return TradeRecord(**rows[0])
+
+    def list_trade_records(self, limit: int = 30) -> list[TradeRecord]:
+        rows = self._fetch_dicts(
+            """
+            select id, stock_code, stock_name, side, price, quantity, amount, trade_time,
+                   execution_type, notes, realized_pnl, position_after_quantity,
+                   position_after_cost_price, created_at
+            from trade_records
+            order by trade_time desc, created_at desc
+            limit ?
+            """,
+            [limit],
+        )
+        return [TradeRecord(**row) for row in rows]
+
     def upsert_watchlist_item(self, item: WatchlistItemIn) -> WatchlistItem:
+        if not item.stock_name:
+            raise ValueError("stock_name is required after name resolution")
         record_id = str(uuid.uuid4())
         tags_json = json.dumps(item.tags, ensure_ascii=False)
         with self.connect() as conn:
@@ -191,6 +373,24 @@ class Database:
             """
         )
         return [self._watchlist_from_row(row) for row in rows]
+
+    def deactivate_watchlist_item(self, stock_code: str) -> dict[str, object]:
+        with self.connect() as conn:
+            row = conn.execute(
+                "select id, stock_name from watchlist_items where stock_code = ? and active = true",
+                [stock_code],
+            ).fetchone()
+            if not row:
+                raise KeyError(f"Watchlist item not found: {stock_code}")
+            conn.execute(
+                """
+                update watchlist_items
+                set active = false, updated_at = current_timestamp
+                where stock_code = ?
+                """,
+                [stock_code],
+            )
+        return {"stock_code": stock_code, "stock_name": row[1], "active": False}
 
     def save_diagnosis(self, diagnosis: Diagnosis) -> None:
         with self.connect() as conn:
@@ -246,4 +446,3 @@ class Database:
             cursor = conn.execute(query, params or [])
             columns = [item[0] for item in cursor.description]
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
-

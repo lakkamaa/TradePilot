@@ -5,6 +5,9 @@ import type {
   MarketStatus,
   Position,
   SettingsStatus,
+  TradeRecord,
+  TradeRecordInput,
+  TradeRecordResult,
   WatchlistItem
 } from "./types";
 
@@ -24,6 +27,7 @@ export const api = {
   settings: () => request<SettingsStatus>("/api/settings/status"),
   market: (forceRefresh = false) => request<MarketStatus>(`/api/market/status?force_refresh=${forceRefresh ? "true" : "false"}`),
   positions: () => request<Position[]>("/api/positions"),
+  trades: (limit = 30) => request<TradeRecord[]>(`/api/trades?limit=${limit}`),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
   analyze: (includeAi: boolean) =>
     request<AnalyzeResponse>("/api/analyze", {
@@ -40,13 +44,22 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ candidate_code: candidateCode, include_ai: includeAi })
     }),
-  addWatchlist: (payload: { stock_code: string; stock_name: string; source_type: WatchlistItem["source_type"]; source_note?: string }) =>
+  addWatchlist: (payload: { stock_code: string; stock_name?: string; source_type: WatchlistItem["source_type"]; source_note?: string }) =>
     request<WatchlistItem>("/api/watchlist", {
       method: "POST",
       body: JSON.stringify(payload)
     }),
-  addPosition: (payload: { stock_code: string; stock_name: string; cost_price: number; quantity: number; original_reason?: string }) =>
+  removeWatchlist: (stockCode: string) =>
+    request<{ stock_code: string; stock_name: string; active: boolean }>(`/api/watchlist/${stockCode}`, {
+      method: "DELETE"
+    }),
+  addPosition: (payload: { stock_code: string; stock_name?: string; cost_price: number; quantity: number; original_reason?: string }) =>
     request<Position>("/api/positions", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  recordTrade: (payload: TradeRecordInput) =>
+    request<TradeRecordResult>("/api/trades", {
       method: "POST",
       body: JSON.stringify(payload)
     })

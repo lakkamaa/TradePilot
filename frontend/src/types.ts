@@ -1,4 +1,5 @@
 export type Action = "HOLD" | "REDUCE" | "ADD" | "EXIT" | "WATCH" | "SWITCH_CANDIDATE" | "NO_ACTION";
+export type TradeSide = "BUY" | "SELL";
 
 export interface SettingsStatus {
   has_tushare: boolean;
@@ -29,6 +30,32 @@ export interface WatchlistItem {
   tags: string[];
   active: boolean;
   added_at?: string | null;
+}
+
+export interface TradeRecordInput {
+  stock_code: string;
+  side: TradeSide;
+  price: number;
+  quantity: number;
+  stock_name?: string | null;
+  trade_time?: string | null;
+  execution_type: string;
+  notes?: string | null;
+}
+
+export interface TradeRecord extends TradeRecordInput {
+  id: string;
+  stock_name: string;
+  amount: number;
+  realized_pnl?: number | null;
+  position_after_quantity: number;
+  position_after_cost_price?: number | null;
+  created_at?: string | null;
+}
+
+export interface TradeRecordResult {
+  record: TradeRecord;
+  position?: Position | null;
 }
 
 export interface MarketQuote {

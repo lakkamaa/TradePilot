@@ -222,6 +222,69 @@ td span,
   border-radius: 6px;
 }
 
+.analysis-overview {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(420px, 1.4fr);
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #dbe1e5;
+  border-radius: 8px;
+}
+
+.overview-main {
+  display: grid;
+  gap: 6px;
+}
+
+.overview-main span,
+.overview-metrics span,
+.overview-metrics small,
+.result-toolbar,
+.candidate-row small,
+.metric-cell span,
+.metric-cell small,
+.section-head span,
+.stock-title small,
+.action-stack span,
+.strategy-grid small,
+.compact-note {
+  color: #687784;
+  font-size: 12px;
+}
+
+.overview-main strong {
+  color: #1f313b;
+  font-size: 20px;
+}
+
+.overview-main p {
+  color: #536572;
+  line-height: 1.55;
+}
+
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.overview-metrics > div {
+  min-height: 88px;
+  padding: 12px;
+  background: #f6f8f9;
+  border: 1px solid #e2e7ea;
+  border-radius: 8px;
+}
+
+.overview-metrics strong {
+  display: block;
+  margin: 7px 0 3px;
+  color: #10242b;
+  font-size: 22px;
+}
+
 .grid {
   display: grid;
   gap: 12px;
@@ -248,6 +311,110 @@ td span,
 
 .panel-head p {
   margin-top: 4px;
+}
+
+.result-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.result-toolbar span {
+  padding: 4px 8px;
+  background: #eef3f4;
+  border-radius: 6px;
+}
+
+.trade-panel {
+  margin-top: 12px;
+}
+
+.trade-layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 0.85fr) minmax(420px, 1.15fr);
+  gap: 14px;
+}
+
+.trade-form {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: #eef3f4;
+  border: 1px solid #dbe3e6;
+  border-radius: 8px;
+}
+
+.segmented button {
+  min-height: 34px;
+  color: #445763;
+  background: transparent;
+  border-radius: 6px;
+}
+
+.segmented button.active {
+  color: #ffffff;
+  background: #116a6f;
+}
+
+.trade-result {
+  padding: 9px 10px;
+  color: #165f44;
+  background: #dff1e9;
+  border-radius: 6px;
+}
+
+.trade-history {
+  min-width: 0;
+  padding: 12px;
+  background: #f7f9fa;
+  border: 1px solid #e0e6e9;
+  border-radius: 8px;
+}
+
+.trade-list {
+  display: grid;
+  gap: 8px;
+}
+
+.trade-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(120px, 0.8fr) minmax(88px, 0.5fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 58px;
+  padding: 9px 10px;
+  background: #ffffff;
+  border: 1px solid #e1e7ea;
+  border-left: 4px solid #2d9270;
+  border-radius: 8px;
+}
+
+.trade-row.sell {
+  border-left-color: #b94c4c;
+}
+
+.trade-row strong,
+.trade-row span {
+  display: block;
+}
+
+.trade-row span,
+.empty-state {
+  color: #687784;
+  font-size: 12px;
+}
+
+.empty-state {
+  padding: 12px;
+  text-align: center;
 }
 
 .table-wrap {
@@ -277,6 +444,11 @@ td span {
   display: block;
 }
 
+.row-actions {
+  display: flex;
+  gap: 6px;
+}
+
 .watchlist {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
@@ -284,23 +456,45 @@ td span {
 }
 
 .stock-chip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
   min-height: 58px;
-  padding: 9px 10px;
-  text-align: left;
+  padding: 6px 7px 6px 10px;
   color: #20303b;
   background: #f5f7f8;
   border: 1px solid #e0e5e8;
   border-radius: 6px;
 }
 
-.stock-chip span,
-.stock-chip small {
+.chip-main {
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+}
+
+.chip-main span,
+.chip-main small {
   display: block;
 }
 
-.stock-chip small {
+.chip-main small {
   margin-top: 4px;
   color: #6d7a85;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: #7b4b4b;
+  background: #f2e7e7;
+  border-radius: 6px;
 }
 
 .form-panel {
@@ -345,6 +539,329 @@ select:focus {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 10px;
+}
+
+.results-panel {
+  margin-top: 12px;
+}
+
+.holdings-grid {
+  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+}
+
+.compact-grid {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+}
+
+.candidate-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.candidate-row {
+  display: grid;
+  gap: 4px;
+  min-height: 84px;
+  padding: 10px 12px;
+  text-align: left;
+  color: #20303b;
+  background: #f6f8f9;
+  border: 1px solid #e0e5e8;
+  border-radius: 8px;
+}
+
+.candidate-row strong {
+  color: #0c4d53;
+}
+
+.diagnosis-card {
+  min-width: 0;
+  padding: 14px;
+  background: #f9fbfb;
+  border: 1px solid #dfe6e9;
+  border-left: 4px solid #8aa0aa;
+  border-radius: 8px;
+}
+
+.diagnosis-card.urgent {
+  border-left-color: #b74a4a;
+}
+
+.diagnosis-card.compact {
+  padding: 12px;
+}
+
+.diagnosis-card-head,
+.stock-title,
+.action-stack,
+.decision-strip,
+.section-head,
+.score-bars > div {
+  display: flex;
+  align-items: center;
+}
+
+.diagnosis-card-head {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stock-title {
+  min-width: 0;
+  gap: 9px;
+}
+
+.stock-title h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  color: #0c4d53;
+  background: #dceff0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.action-stack {
+  flex: 0 0 auto;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.action-badge {
+  padding: 4px 8px;
+  color: #0c4d53;
+  background: #dceff0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.action-badge.danger {
+  color: #8f2f2f;
+  background: #f4dddd;
+}
+
+.action-badge.positive {
+  color: #165f44;
+  background: #dff1e9;
+}
+
+.action-badge.neutral {
+  color: #315364;
+  background: #e8eef1;
+}
+
+.decision-strip {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: #1f313b;
+  background: #edf4f4;
+  border: 1px solid #d4e4e4;
+  border-radius: 8px;
+}
+
+.decision-strip span {
+  color: #55707a;
+  font-size: 12px;
+}
+
+.decision-strip strong {
+  line-height: 1.5;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.metric-cell {
+  min-height: 74px;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-radius: 8px;
+}
+
+.metric-cell strong {
+  display: block;
+  margin: 5px 0 2px;
+  color: #172832;
+  font-size: 18px;
+}
+
+.score-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.score-bars > div {
+  gap: 8px;
+}
+
+.bar-track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  background: #e8eef1;
+  border-radius: 999px;
+}
+
+.bar-track i {
+  display: block;
+  height: 100%;
+  background: #2d9270;
+  border-radius: inherit;
+}
+
+.bar-track.risk i {
+  background: #b94c4c;
+}
+
+.plan-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.plan-tags span {
+  padding: 4px 8px;
+  color: #324652;
+  background: #e9eef1;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.plan-tags span:first-child {
+  color: #0d4f55;
+  background: #dceff0;
+}
+
+.compact-note {
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+.card-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8eb;
+}
+
+.section-head {
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.section-head strong,
+.guard-section strong {
+  color: #233843;
+  font-size: 14px;
+}
+
+.reason-grid,
+.guard-section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.reason-grid > div,
+.guard-section > div {
+  min-width: 0;
+}
+
+.reason-grid span,
+.strategy-grid span {
+  color: #596c78;
+  font-size: 12px;
+}
+
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.strategy-grid > div {
+  min-width: 0;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-radius: 8px;
+}
+
+.strategy-grid p {
+  margin: 6px 0;
+  color: #243742;
+  line-height: 1.5;
+}
+
+.trigger-list {
+  display: grid;
+  gap: 8px;
+}
+
+.trigger-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+  padding: 9px 0;
+  border-top: 1px solid #e5eaed;
+}
+
+.trigger-item:first-child {
+  border-top: 0;
+}
+
+.trigger-item strong {
+  color: #253641;
+}
+
+.trigger-item p {
+  margin-top: 3px;
+}
+
+.trigger-item small {
+  display: block;
+  margin-top: 3px;
+  color: #60707d;
+  line-height: 1.5;
+}
+
+.diagnosis-card p {
+  line-height: 1.55;
+}
+
+.diagnosis-card ul {
+  margin: 7px 0 0;
+  padding-left: 18px;
+  color: #374650;
+  line-height: 1.55;
+}
+
+.diagnosis-card li + li {
+  margin-top: 3px;
 }
 
 .diagnosis {
@@ -596,6 +1113,23 @@ select:focus {
   border-radius: 6px;
 }
 
+@media (max-width: 1180px) {
+  .analysis-overview,
+  .market-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .metric-grid,
+  .strategy-grid,
+  .trade-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .holdings-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .app-shell {
     width: min(100% - 20px, 720px);
@@ -621,7 +1155,10 @@ select:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .market-panel {
+  .overview-metrics,
+  .reason-grid,
+  .guard-section,
+  .trade-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -634,8 +1171,23 @@ select:focus {
   .status-strip,
   .form-grid,
   .diagnosis-grid,
-  .plan-section.split {
+  .plan-section.split,
+  .metric-grid,
+  .strategy-grid,
+  .score-bars,
+  .trade-row {
     grid-template-columns: 1fr;
+  }
+
+  .diagnosis-card-head,
+  .section-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .action-stack {
+    align-items: flex-start;
+    flex-direction: row;
   }
 
   .inline-form {

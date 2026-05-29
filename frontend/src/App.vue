@@ -4,21 +4,36 @@ import {
   AlertTriangle,
   GitCompareArrows,
   Plus,
+  ReceiptText,
   RefreshCw,
   Search,
-  ShieldCheck
+  ShieldCheck,
+  Trash2
 } from "lucide-vue-next";
 
 import { api } from "./api";
-import type { AnalyzeResponse, CompareResponse, Diagnosis, MarketStatus, Position, SettingsStatus, WatchlistItem } from "./types";
+import DiagnosisCard from "./components/DiagnosisCard.vue";
+import type {
+  AnalyzeResponse,
+  CompareResponse,
+  Diagnosis,
+  MarketStatus,
+  Position,
+  SettingsStatus,
+  TradeRecord,
+  TradeSide,
+  WatchlistItem
+} from "./types";
 
 const settings = ref<SettingsStatus | null>(null);
 const market = ref<MarketStatus | null>(null);
 const positions = ref<Position[]>([]);
 const watchlist = ref<WatchlistItem[]>([]);
+const trades = ref<TradeRecord[]>([]);
 const analysis = ref<AnalyzeResponse | null>(null);
 const selectedDiagnosis = ref<Diagnosis | null>(null);
 const compareResult = ref<CompareResponse | null>(null);
+const tradeResult = ref<TradeRecord | null>(null);
 const includeAi = ref(false);
 const loading = ref(false);
 const error = ref("");
@@ -27,6 +42,16 @@ const diagnoseForm = reactive({ stockCode: "603002" });
 const compareForm = reactive({ candidateCode: "600503" });
 const watchForm = reactive({ stock_code: "", stock_name: "", source_type: "temporary" as WatchlistItem["source_type"], source_note: "" });
 const positionForm = reactive({ stock_code: "", stock_name: "", cost_price: 0, quantity: 100, original_reason: "" });
+const tradeForm = reactive({
+  side: "BUY" as TradeSide,
+  stock_code: "",
+  stock_name: "",
+  price: 0,
+  quantity: 100,
+  trade_time: toDatetimeLocal(),
+  execution_type: "active",
+  notes: ""
+});
 
 const sortedWatchlistDiagnostics = computed(() => {
   return [...(analysis.value?.watchlist || [])].sort(
@@ -34,18 +59,36 @@ const sortedWatchlistDiagnostics = computed(() => {
   );
 });
 
+const positionDiagnostics = computed(() => analysis.value?.positions || []);
+
+const riskyHoldings = computed(() => {
+  return positionDiagnostics.value.filter(
+    (item) => item.risk_score >= 65 || ["REDUCE", "EXIT"].includes(item.action)
+  );
+});
+
+const topWatchlist = computed(() => sortedWatchlistDiagnostics.value.slice(0, 5));
+
+const actionableWatchlist = computed(() => {
+  return sortedWatchlistDiagnostics.value.filter((item) => item.trade_plan.max_position_pct > 0).slice(0, 3);
+});
+
+const bestCandidate = computed(() => sortedWatchlistDiagnostics.value[0] || null);
+
 async function bootstrap() {
   await withLoading(async () => {
-    const [status, marketStatus, positionItems, watchItems] = await Promise.all([
+    const [status, marketStatus, positionItems, watchItems, tradeItems] = await Promise.all([
       api.settings(),
       api.market(),
       api.positions(),
-      api.watchlist()
+      api.watchlist(),
+      api.trades(20)
     ]);
     settings.value = status;
     market.value = marketStatus;
     positions.value = positionItems;
     watchlist.value = watchItems;
+    trades.value = tradeItems;
   });
 }
 
@@ -72,7 +115,7 @@ async function compare() {
 
 async function addWatchlist() {
   await withLoading(async () => {
-    await api.addWatchlist({ ...watchForm });
+    await api.addWatchlist({ ...watchForm, stock_name: watchForm.stock_name || undefined });
     watchForm.stock_code = "";
     watchForm.stock_name = "";
     watchForm.source_note = "";
@@ -82,13 +125,44 @@ async function addWatchlist() {
 
 async function addPosition() {
   await withLoading(async () => {
-    await api.addPosition({ ...positionForm });
+    await api.addPosition({ ...positionForm, stock_name: positionForm.stock_name || undefined });
     positionForm.stock_code = "";
     positionForm.stock_name = "";
     positionForm.cost_price = 0;
     positionForm.quantity = 100;
     positionForm.original_reason = "";
     positions.value = await api.positions();
+  });
+}
+
+async function removeWatchlistItem(stockCode: string) {
+  await withLoading(async () => {
+    await api.removeWatchlist(stockCode);
+    watchlist.value = await api.watchlist();
+    if (analysis.value) {
+      analysis.value.watchlist = analysis.value.watchlist.filter((item) => item.stock_code !== stockCode);
+    }
+  });
+}
+
+async function recordTrade() {
+  await withLoading(async () => {
+    const result = await api.recordTrade({
+      side: tradeForm.side,
+      stock_code: tradeForm.stock_code,
+      stock_name: tradeForm.stock_name || null,
+      price: tradeForm.price,
+      quantity: tradeForm.quantity,
+      trade_time: tradeForm.trade_time || null,
+      execution_type: tradeForm.execution_type,
+      notes: tradeForm.notes || null
+    });
+    tradeResult.value = result.record;
+    const [positionItems, tradeItems] = await Promise.all([api.positions(), api.trades(20)]);
+    positions.value = positionItems;
+    trades.value = tradeItems;
+    analysis.value = null;
+    resetTradeForm(tradeForm.side);
   });
 }
 
@@ -104,22 +178,14 @@ async function withLoading(task: () => Promise<void>) {
   }
 }
 
-function actionLabel(action: string) {
-  const labels: Record<string, string> = {
-    HOLD: "持有",
-    REDUCE: "减仓",
-    ADD: "加仓",
-    EXIT: "退出",
-    WATCH: "观察",
-    SWITCH_CANDIDATE: "换股候选",
-    NO_ACTION: "不动"
-  };
-  return labels[action] || action;
-}
-
 function formatNumber(value?: number | null, digits = 2) {
   if (value === null || value === undefined || Number.isNaN(value)) return "-";
   return value.toFixed(digits);
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return "-";
+  return value.replace("T", " ").slice(0, 16);
 }
 
 function formatPercent(value?: number | null, digits = 0) {
@@ -139,9 +205,65 @@ function breadthText(status?: MarketStatus | null) {
   return `${breadth.rising_count} / ${breadth.falling_count}`;
 }
 
-function scoreClass(value: number, kind: "opportunity" | "risk") {
-  if (kind === "opportunity") return value >= 70 ? "score good" : value >= 55 ? "score medium" : "score weak";
-  return value >= 70 ? "score weak" : value >= 55 ? "score medium" : "score good";
+function edgeScore(item?: Diagnosis | null) {
+  if (!item) return "-";
+  return item.opportunity_score - item.risk_score;
+}
+
+function toDatetimeLocal(date = new Date()) {
+  const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localTime.toISOString().slice(0, 16);
+}
+
+function setTradeSide(side: TradeSide) {
+  tradeForm.side = side;
+  tradeResult.value = null;
+  if (side === "SELL" && positions.value.length > 0) {
+    const first = positions.value[0];
+    tradeForm.stock_code = first.stock_code;
+    tradeForm.stock_name = first.stock_name;
+    tradeForm.quantity = first.quantity;
+  } else if (side === "BUY") {
+    tradeForm.stock_code = "";
+    tradeForm.stock_name = "";
+    tradeForm.quantity = 100;
+  }
+}
+
+function applySellPosition() {
+  const position = positions.value.find((item) => item.stock_code === tradeForm.stock_code);
+  if (!position) return;
+  tradeForm.stock_name = position.stock_name;
+  tradeForm.quantity = position.quantity;
+}
+
+function resetTradeForm(side: TradeSide) {
+  tradeForm.side = side;
+  tradeForm.price = 0;
+  tradeForm.trade_time = toDatetimeLocal();
+  tradeForm.execution_type = "active";
+  tradeForm.notes = "";
+  if (side === "SELL") {
+    applySellPosition();
+  } else {
+    tradeForm.stock_code = "";
+    tradeForm.stock_name = "";
+    tradeForm.quantity = 100;
+  }
+}
+
+function tradeSideLabel(side: TradeSide) {
+  return side === "BUY" ? "买入" : "卖出";
+}
+
+function executionLabel(value: string) {
+  const labels: Record<string, string> = {
+    active: "主动",
+    limit_order: "挂单",
+    conditional: "条件单",
+    other: "其他"
+  };
+  return labels[value] || value;
 }
 
 onMounted(bootstrap);
@@ -202,6 +324,31 @@ onMounted(bootstrap);
       {{ error }}
     </p>
 
+    <section v-if="analysis" class="analysis-overview">
+      <div class="overview-main">
+        <span>全量诊断</span>
+        <strong>持仓 {{ positionDiagnostics.length }} 只，自选 {{ sortedWatchlistDiagnostics.length }} 只</strong>
+        <p>{{ analysis.market.summary }}</p>
+      </div>
+      <div class="overview-metrics">
+        <div>
+          <span>优先处理</span>
+          <strong>{{ riskyHoldings.length }}</strong>
+          <small>风险持仓</small>
+        </div>
+        <div>
+          <span>可开仓候选</span>
+          <strong>{{ actionableWatchlist.length }}</strong>
+          <small>满足仓位约束</small>
+        </div>
+        <div>
+          <span>最强候选</span>
+          <strong>{{ bestCandidate?.stock_name || "-" }}</strong>
+          <small>差值 {{ edgeScore(bestCandidate) }}</small>
+        </div>
+      </div>
+    </section>
+
     <section class="grid two">
       <div class="panel">
         <div class="panel-head">
@@ -232,9 +379,18 @@ onMounted(bootstrap);
                 <td>{{ formatNumber(item.cost_price, 3) }}</td>
                 <td>{{ item.quantity }}</td>
                 <td>
-                  <button class="icon-button" title="诊断" @click="diagnoseForm.stockCode = item.stock_code; diagnose()">
-                    <Search :size="16" />
-                  </button>
+                  <div class="row-actions">
+                    <button class="icon-button" title="诊断" @click="diagnoseForm.stockCode = item.stock_code; diagnose()">
+                      <Search :size="16" />
+                    </button>
+                    <button
+                      class="icon-button"
+                      title="记录卖出"
+                      @click="setTradeSide('SELL'); tradeForm.stock_code = item.stock_code; applySellPosition()"
+                    >
+                      <ReceiptText :size="16" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -250,33 +406,166 @@ onMounted(bootstrap);
           </div>
         </div>
         <div class="watchlist">
-          <button
+          <div
             v-for="item in watchlist"
             :key="item.id"
             class="stock-chip"
-            :title="`诊断 ${item.stock_name}`"
-            @click="diagnoseForm.stockCode = item.stock_code; diagnose()"
           >
-            <span>{{ item.stock_name }}</span>
-            <small>{{ item.stock_code }}</small>
-          </button>
+            <button class="chip-main" :title="`诊断 ${item.stock_name}`" @click="diagnoseForm.stockCode = item.stock_code; diagnose()">
+              <span>{{ item.stock_name }}</span>
+              <small>{{ item.stock_code }}</small>
+            </button>
+            <button class="chip-remove" :title="`删除 ${item.stock_name}`" @click="removeWatchlistItem(item.stock_code)">
+              <Trash2 :size="14" />
+            </button>
+          </div>
         </div>
+      </div>
+    </section>
+
+    <section class="panel trade-panel">
+      <div class="panel-head">
+        <div>
+          <h2>记录买卖</h2>
+          <p>买入会新增或加权更新持仓，卖出会扣减数量，清仓后自动移出当前持仓</p>
+        </div>
+        <div class="result-toolbar">
+          <span>最近记录 {{ trades.length }}</span>
+        </div>
+      </div>
+      <div class="trade-layout">
+        <form class="trade-form" @submit.prevent="recordTrade">
+          <div class="segmented">
+            <button type="button" :class="{ active: tradeForm.side === 'BUY' }" @click="setTradeSide('BUY')">买入</button>
+            <button type="button" :class="{ active: tradeForm.side === 'SELL' }" @click="setTradeSide('SELL')">卖出</button>
+          </div>
+
+          <div class="form-grid">
+            <template v-if="tradeForm.side === 'SELL'">
+              <select v-model="tradeForm.stock_code" required @change="applySellPosition">
+                <option disabled value="">选择持仓股</option>
+                <option v-for="item in positions" :key="item.stock_code" :value="item.stock_code">
+                  {{ item.stock_name }} {{ item.stock_code }} · 可卖 {{ item.quantity }}
+                </option>
+              </select>
+              <input v-model="tradeForm.stock_name" readonly placeholder="股票名称" />
+            </template>
+            <template v-else>
+              <input v-model="tradeForm.stock_code" required maxlength="6" placeholder="股票代码" />
+              <input v-model="tradeForm.stock_name" placeholder="股票名称，可自动补全" />
+            </template>
+            <input v-model.number="tradeForm.price" required min="0" step="0.001" type="number" placeholder="成交价" />
+            <input v-model.number="tradeForm.quantity" required min="100" step="100" type="number" placeholder="成交数量" />
+            <input v-model="tradeForm.trade_time" type="datetime-local" />
+            <select v-model="tradeForm.execution_type">
+              <option value="active">主动</option>
+              <option value="limit_order">挂单</option>
+              <option value="conditional">条件单</option>
+              <option value="other">其他</option>
+            </select>
+          </div>
+          <input v-model="tradeForm.notes" placeholder="备注，可选" />
+          <button class="primary" type="submit" :disabled="loading || !tradeForm.stock_code">
+            <ReceiptText :size="16" />
+            记录{{ tradeSideLabel(tradeForm.side) }}
+          </button>
+          <p v-if="tradeResult" class="trade-result">
+            已记录 {{ tradeSideLabel(tradeResult.side) }}：{{ tradeResult.stock_name }}
+            {{ tradeResult.quantity }} 股，成交额 {{ formatNumber(tradeResult.amount, 0) }}
+          </p>
+        </form>
+
+        <div class="trade-history">
+          <div class="section-head">
+            <strong>最近交易</strong>
+            <span>按交易时间倒序</span>
+          </div>
+          <div v-if="trades.length" class="trade-list">
+            <div v-for="item in trades" :key="item.id" class="trade-row" :class="item.side.toLowerCase()">
+              <div>
+                <strong>{{ item.stock_name }}</strong>
+                <span>{{ item.stock_code }} · {{ formatDateTime(item.trade_time) }}</span>
+              </div>
+              <div>
+                <strong>{{ tradeSideLabel(item.side) }} {{ item.quantity }}</strong>
+                <span>{{ formatNumber(item.price, 3) }} · {{ executionLabel(item.execution_type) }}</span>
+              </div>
+              <div>
+                <strong>{{ formatNumber(item.amount, 0) }}</strong>
+                <span>剩余 {{ item.position_after_quantity }}</span>
+              </div>
+            </div>
+          </div>
+          <p v-else class="empty-state">还没有交易记录</p>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="positionDiagnostics.length" class="panel results-panel">
+      <div class="panel-head">
+        <div>
+          <h2>持仓诊断结果</h2>
+          <p>按当前市场状态生成的持仓判断、仓位约束和执行预案</p>
+        </div>
+        <div class="result-toolbar">
+          <span>市场 {{ analysis?.market.mood_label }}</span>
+          <span>风险持仓 {{ riskyHoldings.length }}</span>
+        </div>
+      </div>
+      <div class="diagnosis-grid holdings-grid">
+        <DiagnosisCard v-for="item in positionDiagnostics" :key="item.stock_code" :diagnosis="item" />
+      </div>
+    </section>
+
+    <section v-if="sortedWatchlistDiagnostics.length" class="panel results-panel">
+      <div class="panel-head">
+        <div>
+          <h2>自选候选排序</h2>
+          <p>按机会分减风险分排序，同时展示是否满足买入预案</p>
+        </div>
+        <div class="result-toolbar">
+          <span>可开仓 {{ actionableWatchlist.length }}</span>
+          <span>最高差值 {{ edgeScore(bestCandidate) }}</span>
+        </div>
+      </div>
+      <div v-if="topWatchlist.length" class="candidate-strip">
+        <button
+          v-for="item in topWatchlist"
+          :key="item.stock_code"
+          class="candidate-row"
+          :title="`查看 ${item.stock_name}`"
+          @click="selectedDiagnosis = item"
+        >
+          <span>{{ item.stock_name }}</span>
+          <strong>{{ item.trade_plan.plan_label }}</strong>
+          <small>机会 {{ item.opportunity_score }} · 风险 {{ item.risk_score }} · 仓位 {{ formatPercent(item.trade_plan.max_position_pct) }}</small>
+        </button>
+      </div>
+      <div class="diagnosis-grid compact-grid">
+        <DiagnosisCard
+          v-for="(item, index) in sortedWatchlistDiagnostics"
+          :key="item.stock_code"
+          :diagnosis="item"
+          :rank="index + 1"
+          compact
+        />
       </div>
     </section>
 
     <section class="grid two">
       <form class="panel form-panel" @submit.prevent="addPosition">
-        <h2>新增/更新持仓</h2>
+        <h2>手动校正持仓</h2>
+        <p>仅用于补录或修正数据，正常买卖请优先使用“记录买卖”。</p>
         <div class="form-grid">
           <input v-model="positionForm.stock_code" required maxlength="6" placeholder="股票代码" />
-          <input v-model="positionForm.stock_name" required placeholder="股票名称" />
+          <input v-model="positionForm.stock_name" placeholder="股票名称，可自动补全" />
           <input v-model.number="positionForm.cost_price" required min="0" step="0.001" type="number" placeholder="成本价" />
-          <input v-model.number="positionForm.quantity" required min="1" step="100" type="number" placeholder="数量" />
+          <input v-model.number="positionForm.quantity" required min="100" step="100" type="number" placeholder="数量" />
         </div>
         <input v-model="positionForm.original_reason" placeholder="买入理由" />
         <button class="secondary" type="submit" :disabled="loading">
           <Plus :size="16" />
-          保存持仓
+          保存校正
         </button>
       </form>
 
@@ -284,7 +573,7 @@ onMounted(bootstrap);
         <h2>新增自选股</h2>
         <div class="form-grid">
           <input v-model="watchForm.stock_code" required maxlength="6" placeholder="股票代码" />
-          <input v-model="watchForm.stock_name" required placeholder="股票名称" />
+          <input v-model="watchForm.stock_name" placeholder="股票名称，可自动补全" />
           <select v-model="watchForm.source_type">
             <option value="temporary">临时关注</option>
             <option value="self_selected">自选</option>
@@ -314,7 +603,7 @@ onMounted(bootstrap);
             诊断
           </button>
         </form>
-        <DiagnosisView v-if="selectedDiagnosis" :diagnosis="selectedDiagnosis" />
+        <DiagnosisCard v-if="selectedDiagnosis" :diagnosis="selectedDiagnosis" />
       </div>
 
       <div class="panel">
@@ -336,7 +625,7 @@ onMounted(bootstrap);
             <ShieldCheck :size="16" />
             {{ compareResult.decision }}
           </p>
-          <DiagnosisView :diagnosis="compareResult.candidate" compact />
+          <DiagnosisCard :diagnosis="compareResult.candidate" compact />
           <div v-if="compareResult.weakest_holding" class="weakest">
             <span>当前最弱持仓</span>
             <strong>{{ compareResult.weakest_holding.stock_name }}</strong>
@@ -345,160 +634,5 @@ onMounted(bootstrap);
         </div>
       </div>
     </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>自选池排序</h2>
-          <p>按机会分减风险分排序，刷新诊断后更新</p>
-        </div>
-      </div>
-      <div class="diagnosis-grid">
-        <DiagnosisView v-for="item in sortedWatchlistDiagnostics" :key="item.stock_code" :diagnosis="item" compact />
-      </div>
-    </section>
   </main>
 </template>
-
-<script lang="ts">
-import type { PropType } from "vue";
-import type { Diagnosis as DiagnosisType } from "./types";
-
-export default {
-  components: {
-    DiagnosisView: {
-      props: {
-        diagnosis: { type: Object as PropType<DiagnosisType>, required: true },
-        compact: { type: Boolean, default: false }
-      },
-      methods: {
-        actionLabel(action: string) {
-          const labels: Record<string, string> = {
-            HOLD: "持有",
-            REDUCE: "减仓",
-            ADD: "加仓",
-            EXIT: "退出",
-            WATCH: "观察",
-            SWITCH_CANDIDATE: "换股候选",
-            NO_ACTION: "不动"
-          };
-          return labels[action] || action;
-        },
-        formatNumber(value?: number | null, digits = 2) {
-          if (value === null || value === undefined || Number.isNaN(value)) return "-";
-          return value.toFixed(digits);
-        },
-        formatPercent(value?: number | null, digits = 0) {
-          if (value === null || value === undefined || Number.isNaN(value)) return "-";
-          return `${(value * 100).toFixed(digits)}%`;
-        },
-        formatPlanPrices(values?: number[] | null) {
-          if (!Array.isArray(values) || values.length === 0) return "-";
-          return values.map((value) => value.toFixed(2)).join(" / ");
-        },
-        planItems(value: unknown): any[] {
-          return Array.isArray(value) ? value : [];
-        },
-        priorityLabel(priority?: string) {
-          const labels: Record<string, string> = {
-            high: "高",
-            medium: "中",
-            low: "低"
-          };
-          return labels[priority || ""] || "-";
-        },
-        priorityClass(priority?: string) {
-          return ["priority", priority || "medium"];
-        },
-        scoreClass(value: number, kind: "opportunity" | "risk") {
-          if (kind === "opportunity") return value >= 70 ? "score good" : value >= 55 ? "score medium" : "score weak";
-          return value >= 70 ? "score weak" : value >= 55 ? "score medium" : "score good";
-        }
-      },
-      template: `
-        <article class="diagnosis" :class="{ compact }">
-          <header>
-            <div>
-              <h3>{{ diagnosis.stock_name }}</h3>
-              <span>{{ diagnosis.stock_code }} · {{ diagnosis.quote?.source || '-' }} · {{ diagnosis.quote?.status || '-' }}</span>
-            </div>
-            <strong>{{ actionLabel(diagnosis.action) }}</strong>
-          </header>
-          <div class="quote-line">
-            <span>现价 {{ formatNumber(diagnosis.quote?.current_price) }}</span>
-            <span :class="{ up: (diagnosis.quote?.pct_change || 0) >= 0, down: (diagnosis.quote?.pct_change || 0) < 0 }">
-              {{ formatNumber(diagnosis.quote?.pct_change) }}%
-            </span>
-            <span>{{ diagnosis.rating }}</span>
-          </div>
-          <div class="scores">
-            <span :class="scoreClass(diagnosis.opportunity_score, 'opportunity')">机会 {{ diagnosis.opportunity_score }}</span>
-            <span :class="scoreClass(diagnosis.risk_score, 'risk')">风险 {{ diagnosis.risk_score }}</span>
-          </div>
-          <p>{{ diagnosis.explanation }}</p>
-          <ul v-if="!compact">
-            <li v-for="reason in diagnosis.reasons" :key="reason">{{ reason }}</li>
-          </ul>
-          <div class="plan plan-summary">
-            <span>{{ diagnosis.trade_plan.plan_label || diagnosis.trade_plan.plan_type }}</span>
-            <span>{{ diagnosis.trade_plan.stance }}</span>
-            <span>上限 {{ formatPercent(diagnosis.trade_plan.max_position_pct) }}</span>
-            <span>金额 {{ formatNumber(diagnosis.trade_plan.max_position_value, 0) }}</span>
-            <span v-if="diagnosis.trade_plan.current_position_pct !== null && diagnosis.trade_plan.current_position_pct !== undefined">
-              当前 {{ formatPercent(diagnosis.trade_plan.current_position_pct) }}
-            </span>
-          </div>
-          <p class="plan-action">{{ diagnosis.trade_plan.primary_action }}</p>
-          <div class="plan plan-levels">
-            <span>止损 {{ formatNumber(diagnosis.trade_plan.stop_loss_price) }}</span>
-            <span>止盈 {{ formatPlanPrices(diagnosis.trade_plan.take_profit_prices) }}</span>
-            <span v-if="diagnosis.trade_plan.trailing_stop_price">移动 {{ formatNumber(diagnosis.trade_plan.trailing_stop_price) }}</span>
-          </div>
-          <p v-if="!compact && diagnosis.trade_plan.position_warning" class="plan-warning">
-            {{ diagnosis.trade_plan.position_warning }}
-          </p>
-          <div v-if="!compact" class="plan-detail">
-            <div class="plan-section">
-              <strong>执行预案</strong>
-              <p>{{ diagnosis.trade_plan.entry_plan }}</p>
-              <p>{{ diagnosis.trade_plan.hold_plan }}</p>
-              <p>{{ diagnosis.trade_plan.t_plan }}</p>
-            </div>
-            <div class="trigger-list">
-              <div v-for="trigger in planItems(diagnosis.trade_plan.trigger_cards)" :key="trigger.title" class="trigger-item">
-                <span :class="priorityClass(trigger.priority)">{{ priorityLabel(trigger.priority) }}</span>
-                <strong>{{ trigger.title }}</strong>
-                <p>{{ trigger.condition }}</p>
-                <small>{{ trigger.action }}</small>
-              </div>
-            </div>
-            <div class="plan-section split">
-              <div>
-                <strong>禁止操作</strong>
-                <ul>
-                  <li v-for="condition in planItems(diagnosis.trade_plan.no_trade_conditions)" :key="condition">{{ condition }}</li>
-                </ul>
-              </div>
-              <div>
-                <strong>风控约束</strong>
-                <ul>
-                  <li v-for="control in planItems(diagnosis.trade_plan.risk_controls)" :key="control">{{ control }}</li>
-                </ul>
-              </div>
-            </div>
-            <div class="plan-section">
-              <strong>复核点</strong>
-              <div class="checkpoint-list">
-                <span v-for="checkpoint in planItems(diagnosis.trade_plan.next_checkpoints)" :key="checkpoint">{{ checkpoint }}</span>
-              </div>
-            </div>
-          </div>
-          <p v-if="diagnosis.ai_commentary" class="ai-text">
-            {{ diagnosis.ai_commentary }}
-          </p>
-        </article>
-      `
-    }
-  }
-};
-</script>

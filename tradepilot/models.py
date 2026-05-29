@@ -3,17 +3,18 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 Action = Literal["HOLD", "REDUCE", "ADD", "EXIT", "WATCH", "SWITCH_CANDIDATE", "NO_ACTION"]
 SourceType = Literal["holding", "self_selected", "friend_recommended", "temporary", "system"]
 MarketMood = Literal["strong", "neutral", "weak", "very_weak", "unknown"]
+TradeSide = Literal["BUY", "SELL"]
 
 
 class PositionIn(BaseModel):
     stock_code: str = Field(min_length=6, max_length=6)
-    stock_name: str
+    stock_name: str | None = None
     cost_price: float = Field(gt=0)
     quantity: int = Field(gt=0)
     original_reason: str | None = None
@@ -21,6 +22,8 @@ class PositionIn(BaseModel):
 
 class Position(PositionIn):
     id: str
+    stock_name: str
+    quantity: int = Field(ge=0)
     active: bool = True
     opened_at: datetime | None = None
     market_value: float | None = None
@@ -29,7 +32,7 @@ class Position(PositionIn):
 
 class WatchlistItemIn(BaseModel):
     stock_code: str = Field(min_length=6, max_length=6)
-    stock_name: str
+    stock_name: str | None = None
     source_type: SourceType = "self_selected"
     source_note: str | None = None
     tags: list[str] = Field(default_factory=list)
@@ -37,8 +40,42 @@ class WatchlistItemIn(BaseModel):
 
 class WatchlistItem(WatchlistItemIn):
     id: str
+    stock_name: str
     active: bool = True
     added_at: datetime | None = None
+
+
+class TradeRecordIn(BaseModel):
+    stock_code: str = Field(min_length=6, max_length=6)
+    side: TradeSide
+    price: float = Field(gt=0)
+    quantity: int = Field(gt=0)
+    stock_name: str | None = None
+    trade_time: datetime | None = None
+    execution_type: str = "active"
+    notes: str | None = None
+
+    @field_validator("quantity")
+    @classmethod
+    def quantity_must_be_lot(cls, value: int) -> int:
+        if value % 100 != 0:
+            raise ValueError("A 股买卖数量必须是 100 股的整数倍")
+        return value
+
+
+class TradeRecord(TradeRecordIn):
+    id: str
+    stock_name: str
+    amount: float
+    realized_pnl: float | None = None
+    position_after_quantity: int
+    position_after_cost_price: float | None = None
+    created_at: datetime | None = None
+
+
+class TradeRecordResult(BaseModel):
+    record: TradeRecord
+    position: Position | None = None
 
 
 class MarketQuote(BaseModel):
