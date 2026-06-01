@@ -4,7 +4,15 @@ from fastapi import APIRouter, HTTPException
 
 from tradepilot.core.config import Settings
 from tradepilot.database import Database
-from tradepilot.models import AnalyzeRequest, CompareRequest, DiagnoseRequest, PositionIn, TradeRecordIn, WatchlistItemIn
+from tradepilot.models import (
+    AnalyzeRequest,
+    CompareRequest,
+    DiagnoseRequest,
+    DirectionPlanRequest,
+    PositionIn,
+    TradeRecordIn,
+    WatchlistItemIn,
+)
 from tradepilot.services.diagnosis import DiagnosisService
 from tradepilot.services.market import MarketService
 
@@ -92,6 +100,13 @@ def create_router(
     async def analyze(request: AnalyzeRequest):
         try:
             return await diagnosis_service.analyze_all(include_ai=request.include_ai)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    @router.post("/direction-plan")
+    async def direction_plan(request: DirectionPlanRequest):
+        try:
+            return await diagnosis_service.direction_plan(include_ai=request.include_ai)
         except Exception as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
 

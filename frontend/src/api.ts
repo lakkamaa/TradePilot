@@ -2,6 +2,7 @@ import type {
   AnalyzeResponse,
   CompareResponse,
   Diagnosis,
+  DirectionPlan,
   MarketStatus,
   Position,
   SettingsStatus,
@@ -31,6 +32,11 @@ export const api = {
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
   analyze: (includeAi: boolean) =>
     request<AnalyzeResponse>("/api/analyze", {
+      method: "POST",
+      body: JSON.stringify({ include_ai: includeAi })
+    }),
+  directionPlan: (includeAi: boolean) =>
+    request<DirectionPlan>("/api/direction-plan", {
       method: "POST",
       body: JSON.stringify({ include_ai: includeAi })
     }),

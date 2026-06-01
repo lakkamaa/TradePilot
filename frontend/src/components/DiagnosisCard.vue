@@ -11,6 +11,8 @@ const props = defineProps<{
 
 const plan = computed(() => props.diagnosis.trade_plan);
 const quote = computed(() => props.diagnosis.quote);
+const theme = computed(() => props.diagnosis.theme_analysis);
+const expectation = computed(() => props.diagnosis.expectation);
 const edgeScore = computed(() => props.diagnosis.opportunity_score - props.diagnosis.risk_score);
 const riskFlags = computed(() => props.diagnosis.risk_flags || []);
 const triggerCards = computed(() => planItems<PlanTrigger>(plan.value.trigger_cards));
@@ -57,6 +59,12 @@ function formatSignedPercent(value?: number | null, digits = 2) {
 function formatPlanPrices(values?: number[] | null) {
   if (!Array.isArray(values) || values.length === 0) return "-";
   return values.map((value) => value.toFixed(2)).join(" / ");
+}
+
+function payoffClass(grade?: string | null) {
+  if (grade === "A" || grade === "B") return "payoff good";
+  if (grade === "C") return "payoff medium";
+  return "payoff weak";
 }
 
 function scoreClass(value: number, kind: "opportunity" | "risk") {
@@ -121,9 +129,14 @@ function planItems<T>(value: T[] | undefined | null): T[] {
         <small>差值 {{ edgeScore }}</small>
       </div>
       <div class="metric-cell">
-        <span>预案仓位</span>
-        <strong>{{ formatPercent(plan.max_position_pct) }}</strong>
-        <small>约 {{ formatNumber(plan.max_position_value, 0) }}</small>
+        <span>预期 / 赔率</span>
+        <strong>{{ formatSignedPercent(expectation?.expected_return_pct) }}</strong>
+        <small>赔率 {{ formatNumber(expectation?.risk_reward_ratio) }}</small>
+      </div>
+      <div class="metric-cell">
+        <span>进攻 / 轮动</span>
+        <strong>{{ formatPercent(plan.risk_position_pct ?? plan.max_position_pct) }}</strong>
+        <small>轮动 {{ formatPercent(plan.rotation_position_pct ?? plan.max_position_pct) }}</small>
       </div>
       <div class="metric-cell">
         <span>止损 / 止盈</span>
@@ -146,6 +159,12 @@ function planItems<T>(value: T[] | undefined | null): T[] {
     <div class="plan-tags">
       <span>{{ plan.plan_label || plan.plan_type }}</span>
       <span>{{ plan.stance }}</span>
+      <span v-if="theme">{{ theme.primary_theme }}</span>
+      <span v-if="theme">{{ theme.cycle_stage_label }}</span>
+      <span v-if="theme">持续 {{ theme.sustainability_score }}</span>
+      <span v-if="expectation" :class="payoffClass(expectation.payoff_grade)">赔率 {{ expectation.payoff_grade }}</span>
+      <span v-if="expectation">{{ expectation.position_zone_label }}</span>
+      <span v-if="expectation">{{ expectation.holding_period }}</span>
       <span v-if="plan.current_position_pct !== null && plan.current_position_pct !== undefined">当前仓位 {{ formatPercent(plan.current_position_pct) }}</span>
       <span v-if="plan.profit_pct !== null && plan.profit_pct !== undefined">浮盈亏 {{ formatSignedPercent(plan.profit_pct) }}</span>
       <span>{{ plan.market_mood_label }}</span>
@@ -155,6 +174,106 @@ function planItems<T>(value: T[] | undefined | null): T[] {
     <p v-if="compact" class="compact-note">{{ diagnosis.explanation }}</p>
 
     <template v-if="!compact">
+      <section v-if="theme" class="card-section theme-section">
+        <div class="section-head">
+          <strong>方向周期</strong>
+          <span>{{ theme.direction_relation_label }} · {{ theme.cycle_horizon_label }}</span>
+        </div>
+        <div class="theme-grid">
+          <div>
+            <span>所属方向</span>
+            <strong>{{ theme.themes.join(" / ") }}</strong>
+          </div>
+          <div>
+            <span>周期阶段</span>
+            <strong>{{ theme.cycle_stage_label }}</strong>
+          </div>
+          <div>
+            <span>持续性</span>
+            <strong>{{ theme.sustainability_label }}</strong>
+            <small>{{ theme.sustainability_score }} / 100</small>
+          </div>
+          <div>
+            <span>热度</span>
+            <strong>{{ theme.theme_temperature }}</strong>
+          </div>
+        </div>
+        <p class="theme-bias">{{ theme.operation_bias }}</p>
+        <div class="reason-grid">
+          <div>
+            <span>周期依据</span>
+            <ul>
+              <li v-for="item in theme.evidence" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>持续性风险</span>
+            <ul>
+              <li v-for="item in theme.risks" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+        </div>
+        <div class="message-box">
+          <strong>消息面</strong>
+          <p>{{ theme.message_assessment.impact }}</p>
+          <small>{{ theme.message_assessment.credibility }}</small>
+        </div>
+      </section>
+
+      <section v-if="expectation" class="card-section expectation-section">
+        <div class="section-head">
+          <strong>预期收益风险</strong>
+          <span>{{ expectation.decision_label }} · {{ expectation.style_label }}</span>
+        </div>
+        <div class="expectation-grid">
+          <div>
+            <span>期望收益</span>
+            <strong>{{ formatSignedPercent(expectation.expected_return_pct) }}</strong>
+            <small>胜率估算 {{ formatPercent(expectation.win_probability, 0) }}</small>
+          </div>
+          <div>
+            <span>目标空间</span>
+            <strong>{{ formatSignedPercent(expectation.upside_pct) }}</strong>
+            <small>扩展 {{ formatSignedPercent(expectation.stretch_upside_pct) }}</small>
+          </div>
+          <div>
+            <span>止损风险</span>
+            <strong>{{ formatSignedPercent(expectation.expected_loss_pct) }}</strong>
+            <small>赔率 {{ formatNumber(expectation.risk_reward_ratio) }}</small>
+          </div>
+          <div>
+            <span>资金适配</span>
+            <strong>{{ expectation.capital_fit?.rotation_lots ?? 0 }} 手</strong>
+            <small>一手约 {{ formatNumber(expectation.capital_fit?.one_lot_value, 0) }}</small>
+          </div>
+        </div>
+        <p v-if="plan.position_guidance" class="theme-bias">{{ plan.position_guidance }}</p>
+        <div class="scenario-grid">
+          <div v-for="scenario in expectation.scenarios" :key="scenario.name">
+            <span>{{ scenario.name }} · {{ formatPercent(scenario.probability, 0) }}</span>
+            <strong>{{ formatNumber(scenario.target_price) }} / {{ formatSignedPercent(scenario.return_pct) }}</strong>
+            <p>{{ scenario.trigger }}</p>
+            <small>{{ scenario.action }}</small>
+          </div>
+        </div>
+        <div class="reason-grid">
+          <div>
+            <span>判断逻辑</span>
+            <ul>
+              <li v-for="item in expectation.key_logic" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>时间分层</span>
+            <ul>
+              <li v-for="item in expectation.time_layers" :key="`${item.timeframe}-${item.focus}`">
+                {{ item.timeframe }}：{{ item.condition }} {{ item.action }}
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section class="card-section">
         <div class="section-head">
           <strong>判断依据</strong>

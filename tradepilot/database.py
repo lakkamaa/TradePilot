@@ -78,12 +78,16 @@ class Database:
                     risk_flags_json varchar not null,
                     quote_json varchar,
                     trade_plan_json varchar not null,
+                    theme_analysis_json varchar,
+                    expectation_json varchar,
                     ai_commentary varchar,
                     strategy_version varchar not null,
                     score_config_version varchar not null
                 )
                 """
             )
+            conn.execute("alter table diagnosis_records add column if not exists theme_analysis_json varchar")
+            conn.execute("alter table diagnosis_records add column if not exists expectation_json varchar")
             conn.execute(
                 """
                 create table if not exists trade_records (
@@ -399,9 +403,10 @@ class Database:
                 insert into diagnosis_records (
                     id, stock_code, stock_name, diagnosis_time, opportunity_score, risk_score,
                     rating, action, explanation, reasons_json, risk_flags_json, quote_json,
-                    trade_plan_json, ai_commentary, strategy_version, score_config_version
+                    trade_plan_json, theme_analysis_json, expectation_json,
+                    ai_commentary, strategy_version, score_config_version
                 )
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     str(uuid.uuid4()),
@@ -417,6 +422,8 @@ class Database:
                     json.dumps(diagnosis.risk_flags, ensure_ascii=False),
                     diagnosis.quote.model_dump_json() if diagnosis.quote else None,
                     json.dumps(diagnosis.trade_plan, ensure_ascii=False),
+                    json.dumps(diagnosis.theme_analysis, ensure_ascii=False) if diagnosis.theme_analysis else None,
+                    json.dumps(diagnosis.expectation, ensure_ascii=False) if diagnosis.expectation else None,
                     diagnosis.ai_commentary,
                     diagnosis.strategy_version,
                     diagnosis.score_config_version,

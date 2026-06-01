@@ -17,6 +17,8 @@ import type {
   AnalyzeResponse,
   CompareResponse,
   Diagnosis,
+  DirectionAction,
+  DirectionPlan,
   MarketStatus,
   Position,
   SettingsStatus,
@@ -31,6 +33,7 @@ const positions = ref<Position[]>([]);
 const watchlist = ref<WatchlistItem[]>([]);
 const trades = ref<TradeRecord[]>([]);
 const analysis = ref<AnalyzeResponse | null>(null);
+const directionPlan = ref<DirectionPlan | null>(null);
 const selectedDiagnosis = ref<Diagnosis | null>(null);
 const compareResult = ref<CompareResponse | null>(null);
 const tradeResult = ref<TradeRecord | null>(null);
@@ -60,6 +63,8 @@ const sortedWatchlistDiagnostics = computed(() => {
 });
 
 const positionDiagnostics = computed(() => analysis.value?.positions || []);
+const activeDirectionPlan = computed(() => analysis.value?.direction_plan || directionPlan.value);
+const topDirectionActions = computed(() => activeDirectionPlan.value?.direction_actions.slice(0, 4) || []);
 
 const riskyHoldings = computed(() => {
   return positionDiagnostics.value.filter(
@@ -95,7 +100,14 @@ async function bootstrap() {
 async function analyze() {
   await withLoading(async () => {
     analysis.value = await api.analyze(includeAi.value);
+    directionPlan.value = analysis.value.direction_plan || null;
     market.value = analysis.value.market;
+  });
+}
+
+async function loadDirectionPlan() {
+  await withLoading(async () => {
+    directionPlan.value = await api.directionPlan(includeAi.value);
   });
 }
 
@@ -193,6 +205,12 @@ function formatPercent(value?: number | null, digits = 0) {
   return `${(value * 100).toFixed(digits)}%`;
 }
 
+function formatSignedPercent(value?: number | null, digits = 2) {
+  if (value === null || value === undefined || Number.isNaN(value)) return "-";
+  const prefix = value > 0 ? "+" : "";
+  return `${prefix}${value.toFixed(digits)}%`;
+}
+
 function marketMoodClass(mood?: string) {
   if (mood === "strong") return "mood strong";
   if (mood === "weak" || mood === "very_weak") return "mood weak";
@@ -266,6 +284,22 @@ function executionLabel(value: string) {
   return labels[value] || value;
 }
 
+function riskStyleLabel(value: string) {
+  const labels: Record<string, string> = {
+    defensive: "防守",
+    cyclical: "周期",
+    growth: "成长",
+    neutral: "中性"
+  };
+  return labels[value] || value;
+}
+
+function stanceClass(item: DirectionAction) {
+  if (["build", "hold_build", "defensive_hold"].includes(item.stance_code)) return "stance positive";
+  if (["reduce", "avoid"].includes(item.stance_code)) return "stance danger";
+  return "stance neutral";
+}
+
 onMounted(bootstrap);
 </script>
 
@@ -324,6 +358,97 @@ onMounted(bootstrap);
       {{ error }}
     </p>
 
+    <section class="decision-workbench">
+      <section class="panel focus-panel">
+        <div class="panel-head">
+          <div>
+            <h2>单票诊断</h2>
+            <p>先看当前判断、预期收益风险和执行条件</p>
+          </div>
+        </div>
+        <form class="inline-form focus-form" @submit.prevent="diagnose">
+          <input v-model="diagnoseForm.stockCode" maxlength="6" required placeholder="股票代码" />
+          <button class="primary" type="submit" :disabled="loading">
+            <Search :size="16" />
+            诊断
+          </button>
+        </form>
+        <DiagnosisCard v-if="selectedDiagnosis" :diagnosis="selectedDiagnosis" />
+        <p v-else class="empty-state">输入股票代码后查看完整诊断</p>
+      </section>
+
+      <section class="panel direction-plan-panel">
+        <div class="panel-head">
+          <div>
+            <h2>方向与建仓</h2>
+            <p>根据市场、持仓和自选池生成轮动方向</p>
+          </div>
+          <button class="secondary" :disabled="loading" title="刷新方向建议" @click="loadDirectionPlan">
+            <RefreshCw :size="16" />
+            刷新方向
+          </button>
+        </div>
+        <template v-if="activeDirectionPlan">
+          <div class="direction-hero">
+            <span>{{ activeDirectionPlan.market_posture }} · {{ activeDirectionPlan.scope }}</span>
+            <strong>{{ activeDirectionPlan.headline }}</strong>
+          </div>
+          <div class="capital-mode">
+            <div>
+              <span>{{ activeDirectionPlan.capital_mode.label }}</span>
+              <strong>{{ formatPercent(activeDirectionPlan.capital_mode.target_total_position_pct) }}</strong>
+              <small>目标总仓</small>
+            </div>
+            <div>
+              <span>进攻仓</span>
+              <strong>{{ formatPercent(activeDirectionPlan.capital_mode.aggressive_position_pct) }}</strong>
+              <small>高波动/题材</small>
+            </div>
+            <div>
+              <span>防守仓</span>
+              <strong>{{ formatPercent(activeDirectionPlan.capital_mode.defensive_position_pct) }}</strong>
+              <small>低波动/替代</small>
+            </div>
+            <div>
+              <span>现金缓冲</span>
+              <strong>{{ formatPercent(activeDirectionPlan.capital_mode.cash_buffer_pct) }}</strong>
+              <small>不强制空仓</small>
+            </div>
+          </div>
+          <p class="capital-note">{{ activeDirectionPlan.capital_mode.explanation }}</p>
+          <div class="direction-actions">
+            <div v-for="item in topDirectionActions" :key="item.direction" class="direction-action">
+              <div class="direction-action-head">
+                <div>
+                  <span>{{ riskStyleLabel(item.risk_style) }} · {{ item.stage }}</span>
+                  <strong>{{ item.direction }}</strong>
+                </div>
+                <span :class="stanceClass(item)">{{ item.stance }}</span>
+              </div>
+              <p>{{ item.reason }}</p>
+              <small>{{ item.risk }}</small>
+              <div class="direction-candidates">
+                <button
+                  v-for="stock in item.candidate_stocks"
+                  :key="stock.stock_code"
+                  type="button"
+                  @click="diagnoseForm.stockCode = stock.stock_code; diagnose()"
+                >
+                  <span>{{ stock.stock_name }}</span>
+                  <strong>{{ stock.payoff_grade || "-" }}</strong>
+                  <small>差值 {{ stock.edge }} · 期望 {{ formatSignedPercent(stock.expected_return_pct) }}</small>
+                </button>
+              </div>
+            </div>
+          </div>
+          <ul class="direction-advice">
+            <li v-for="item in activeDirectionPlan.recommended_actions" :key="item">{{ item }}</li>
+          </ul>
+        </template>
+        <p v-else class="empty-state">点击刷新方向，或刷新全部诊断后生成方向建议</p>
+      </section>
+    </section>
+
     <section v-if="analysis" class="analysis-overview">
       <div class="overview-main">
         <span>全量诊断</span>
@@ -345,6 +470,23 @@ onMounted(bootstrap);
           <span>最强候选</span>
           <strong>{{ bestCandidate?.stock_name || "-" }}</strong>
           <small>差值 {{ edgeScore(bestCandidate) }}</small>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="analysis?.theme_overview?.length" class="panel theme-overview-panel">
+      <div class="panel-head">
+        <div>
+          <h2>方向周期概览</h2>
+          <p>按当前持仓和自选池归类，观察哪些方向更可能具备持续性</p>
+        </div>
+      </div>
+      <div class="theme-overview-grid">
+        <div v-for="item in analysis.theme_overview" :key="item.theme" class="theme-overview-card">
+          <span>{{ item.theme }}</span>
+          <strong>{{ item.bias }}</strong>
+          <small>{{ item.stage_label }} · 持续 {{ item.avg_sustainability }} · 差值 {{ item.avg_edge }}</small>
+          <p>代表：{{ item.leader_stock }} {{ item.leader_code }}，覆盖 {{ item.count }} 只</p>
         </div>
       </div>
     </section>
@@ -588,25 +730,7 @@ onMounted(bootstrap);
       </form>
     </section>
 
-    <section class="grid two">
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>单票诊断</h2>
-            <p>适合随时输入新票或持仓请求分析</p>
-          </div>
-        </div>
-        <form class="inline-form" @submit.prevent="diagnose">
-          <input v-model="diagnoseForm.stockCode" maxlength="6" required placeholder="股票代码" />
-          <button class="primary" type="submit" :disabled="loading">
-            <Search :size="16" />
-            诊断
-          </button>
-        </form>
-        <DiagnosisCard v-if="selectedDiagnosis" :diagnosis="selectedDiagnosis" />
-      </div>
-
-      <div class="panel">
+    <section class="panel compare-panel">
         <div class="panel-head">
           <div>
             <h2>换股比较</h2>
@@ -632,7 +756,6 @@ onMounted(bootstrap);
             <small>差值 {{ formatNumber(compareResult.edge_gap, 0) }}</small>
           </div>
         </div>
-      </div>
     </section>
   </main>
 </template>

@@ -159,6 +159,8 @@ class Diagnosis(BaseModel):
     risk_flags: list[str]
     explanation: str
     trade_plan: dict[str, Any]
+    theme_analysis: dict[str, Any] | None = None
+    expectation: dict[str, Any] | None = None
     strategy_version: str
     score_config_version: str
     market_status: MarketStatus | None = None
@@ -176,4 +178,8 @@ class AnalyzeRequest(BaseModel):
 
 class CompareRequest(BaseModel):
     candidate_code: str = Field(min_length=6, max_length=6)
+    include_ai: bool = False
+
+
+class DirectionPlanRequest(BaseModel):
     include_ai: bool = False

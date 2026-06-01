@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 
 from tradepilot.core.config import Settings
 from tradepilot.database import Database
 from tradepilot.models import Diagnosis, MarketStatus, Position
 from tradepilot.providers.akshare_provider import AkshareProvider
+from tradepilot.services.direction_plan import DirectionPlanner
+from tradepilot.services.expectation import ExpectationBuilder
 from tradepilot.services.llm import LlmClient
 from tradepilot.services.market import MarketService
 from tradepilot.services.scoring import StockScorer
+from tradepilot.services.theme_cycle import ThemeCycleAnalyzer
 from tradepilot.services.trade_plan import TradePlanBuilder
 
 
@@ -29,8 +33,16 @@ class DiagnosisService:
         self.llm_client = llm_client
         self.market_service = market_service
         self.trade_plan_builder = TradePlanBuilder(settings.account_equity, settings.refresh_times)
+        self.theme_cycle_analyzer = ThemeCycleAnalyzer()
+        self.expectation_builder = ExpectationBuilder(settings.account_equity)
+        self.direction_planner = DirectionPlanner(settings.account_equity)
 
     async def diagnose(self, stock_code: str, include_ai: bool = False) -> Diagnosis:
+        diagnosis = await self._build_diagnosis(stock_code, include_ai=include_ai)
+        self.db.save_diagnosis(diagnosis)
+        return diagnosis
+
+    def _build_diagnosis_sync(self, stock_code: str) -> Diagnosis:
         position = self._position_or_none(stock_code)
         stock_name = position.stock_name if position else self.db.find_stock_name(stock_code) or stock_code
         snapshot = self.provider.get_snapshot(stock_code, stock_name)
@@ -38,6 +50,22 @@ class DiagnosisService:
         market_status = self.market_service.get_market_status()
         quote_name = snapshot.quote.stock_name or stock_name
         trade_plan = self.trade_plan_builder.build(snapshot.quote, score, position, market_status)
+        theme_analysis = self.theme_cycle_analyzer.analyze(
+            stock_code=stock_code,
+            stock_name=quote_name,
+            quote=snapshot.quote,
+            history=snapshot.history,
+            market_status=market_status,
+        )
+        expectation = self.expectation_builder.build(
+            quote=snapshot.quote,
+            history=snapshot.history,
+            score=score,
+            position=position,
+            market_status=market_status,
+            trade_plan=trade_plan,
+            theme_analysis=theme_analysis,
+        )
         explanation = self._explanation(score, market_status)
 
         diagnosis = Diagnosis(
@@ -53,37 +81,55 @@ class DiagnosisService:
             risk_flags=score.risk_flags,
             explanation=explanation,
             trade_plan=trade_plan,
+            theme_analysis=theme_analysis,
+            expectation=expectation,
             strategy_version=self.settings.strategy_version,
             score_config_version=self.settings.score_config_version,
             market_status=market_status,
         )
 
+        return diagnosis
+
+    async def _build_diagnosis(self, stock_code: str, include_ai: bool = False) -> Diagnosis:
+        diagnosis = await asyncio.to_thread(self._build_diagnosis_sync, stock_code)
         if include_ai:
             try:
                 diagnosis.ai_commentary = await self.llm_client.explain_diagnosis(diagnosis)
             except Exception as exc:
                 diagnosis.ai_commentary = f"AI 解释暂不可用：{type(exc).__name__}"
-
-        self.db.save_diagnosis(diagnosis)
         return diagnosis
 
     async def analyze_all(self, include_ai: bool = False) -> dict[str, object]:
-        positions = self.db.list_positions()
-        watchlist = self.db.list_watchlist()
-        position_codes = {item.stock_code for item in positions}
-
-        position_diagnoses = [await self.diagnose(item.stock_code, include_ai=include_ai) for item in positions]
-        watchlist_diagnoses = [
-            await self.diagnose(item.stock_code, include_ai=False)
-            for item in watchlist
-            if item.stock_code not in position_codes
-        ]
+        position_diagnoses, watchlist_diagnoses = await self._diagnose_universe(include_ai=include_ai)
         watchlist_diagnoses.sort(key=lambda item: (item.opportunity_score - item.risk_score), reverse=True)
+        all_diagnoses = position_diagnoses + watchlist_diagnoses
+        market_status = self.market_service.get_market_status()
+        theme_overview = self.theme_cycle_analyzer.build_overview(all_diagnoses)
         return {
-            "market": self.market_service.get_market_status(),
+            "market": market_status,
+            "theme_overview": theme_overview,
+            "direction_plan": self.direction_planner.build(
+                market_status=market_status,
+                positions=position_diagnoses,
+                watchlist=watchlist_diagnoses,
+                theme_overview=theme_overview,
+            ),
             "positions": position_diagnoses,
             "watchlist": watchlist_diagnoses,
         }
+
+    async def direction_plan(self, include_ai: bool = False) -> dict[str, object]:
+        position_diagnoses, watchlist_diagnoses = await self._diagnose_universe(include_ai=include_ai)
+        watchlist_diagnoses.sort(key=lambda item: (item.opportunity_score - item.risk_score), reverse=True)
+        all_diagnoses = position_diagnoses + watchlist_diagnoses
+        market_status = self.market_service.get_market_status()
+        theme_overview = self.theme_cycle_analyzer.build_overview(all_diagnoses)
+        return self.direction_planner.build(
+            market_status=market_status,
+            positions=position_diagnoses,
+            watchlist=watchlist_diagnoses,
+            theme_overview=theme_overview,
+        )
 
     async def compare(self, candidate_code: str, include_ai: bool = False) -> dict[str, object]:
         candidate = await self.diagnose(candidate_code, include_ai=include_ai)
@@ -127,6 +173,33 @@ class DiagnosisService:
             if item.stock_code == stock_code:
                 return item
         return None
+
+    async def _diagnose_universe(self, include_ai: bool = False) -> tuple[list[Diagnosis], list[Diagnosis]]:
+        positions = self.db.list_positions()
+        watchlist = self.db.list_watchlist()
+        position_codes = {item.stock_code for item in positions}
+
+        semaphore = asyncio.Semaphore(4)
+
+        async def build(stock_code: str, use_ai: bool) -> Diagnosis:
+            async with semaphore:
+                return await self._build_diagnosis(stock_code, include_ai=use_ai)
+
+        position_diagnoses = list(
+            await asyncio.gather(*(build(item.stock_code, include_ai) for item in positions))
+        )
+        watchlist_diagnoses = list(
+            await asyncio.gather(
+                *(
+                    build(item.stock_code, False)
+                    for item in watchlist
+                    if item.stock_code not in position_codes
+                )
+            )
+        )
+        for diagnosis in position_diagnoses + watchlist_diagnoses:
+            self.db.save_diagnosis(diagnosis)
+        return position_diagnoses, watchlist_diagnoses
 
     def resolve_stock_name(self, stock_code: str) -> str:
         known_name = self.db.find_stock_name(stock_code)

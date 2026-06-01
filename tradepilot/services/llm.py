@@ -46,7 +46,7 @@ class LlmClient:
     def _prompt(self, diagnosis: Diagnosis) -> str:
         quote = diagnosis.quote.model_dump(mode="json") if diagnosis.quote else {}
         return (
-            "请用中文给出简洁的交易辅助解释，结构为：状态、主要依据、风险、预案、禁止操作。\n"
+            "请用中文给出简洁的交易辅助解释，结构为：状态、方向周期、预期收益风险、主要依据、风险、预案、禁止操作。\n"
             "不要使用绝对化表述，不要承诺收益。\n\n"
             f"股票：{diagnosis.stock_name}({diagnosis.stock_code})\n"
             f"行情：{quote}\n"
@@ -56,6 +56,7 @@ class LlmClient:
             f"建议动作：{diagnosis.action}\n"
             f"依据：{diagnosis.reasons}\n"
             f"风险标签：{diagnosis.risk_flags}\n"
+            f"方向周期：{diagnosis.theme_analysis}\n"
+            f"预期收益风险：{diagnosis.expectation}\n"
             f"交易预案：{diagnosis.trade_plan}\n"
         )
-

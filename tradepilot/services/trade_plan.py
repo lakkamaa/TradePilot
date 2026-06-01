@@ -41,6 +41,7 @@ class TradePlanBuilder:
             if current_position_value is not None and self.account_equity > 0
             else None
         )
+        rotation_position_pct = self._rotation_position_pct(score, position, market_status, buy_allowed, max_position_pct)
         profit_pct = self._profit_pct(current_price, position)
         stop_loss_price = score.stop_loss_price
         take_profit_prices = score.take_profit_prices or self._fallback_take_profit(current_price)
@@ -70,6 +71,11 @@ class TradePlanBuilder:
             "target_position_pct": max_position_pct,
             "max_position_pct": max_position_pct,
             "max_position_value": round(self.account_equity * max_position_pct, 2),
+            "risk_position_pct": max_position_pct,
+            "rotation_position_pct": rotation_position_pct,
+            "rotation_position_value": round(self.account_equity * rotation_position_pct, 2),
+            "position_mode_label": "小资金满仓轮动",
+            "position_guidance": self._position_guidance(max_position_pct, rotation_position_pct, market_status),
             "market_mood": market_status.mood,
             "market_mood_label": market_status.mood_label,
             "market_total_position_limit": market_status.recommended_total_position_pct,
@@ -187,6 +193,30 @@ class TradePlanBuilder:
             base = 0.0
 
         return round(max(0.0, min(base, market_status.recommended_single_position_pct)), 4)
+
+    def _rotation_position_pct(
+        self,
+        score: ScoreBreakdown,
+        position: Position | None,
+        market_status: MarketStatus,
+        buy_allowed: bool,
+        risk_position_pct: float,
+    ) -> float:
+        if score.risk_score >= 75:
+            return risk_position_pct
+        if market_status.mood == "strong" and score.opportunity_score >= 70 and score.risk_score <= 60:
+            return max(risk_position_pct, 0.8)
+        if market_status.mood == "neutral" and score.opportunity_score >= 68 and score.risk_score <= 62:
+            return max(risk_position_pct, 0.65)
+        if market_status.mood == "weak":
+            if position and score.risk_score <= 55:
+                return max(risk_position_pct, 0.45)
+            if buy_allowed and score.opportunity_score >= 82 and score.risk_score <= 45:
+                return max(risk_position_pct, 0.45)
+        if market_status.mood == "very_weak":
+            if position and score.opportunity_score >= 85 and score.risk_score <= 40:
+                return max(risk_position_pct, 0.35)
+        return risk_position_pct
 
     def _position_value(self, current_price: float | None, position: Position | None) -> float | None:
         if not position:
@@ -484,7 +514,7 @@ class TradePlanBuilder:
         full_position_allowed: bool,
     ) -> list[str]:
         controls = [
-            f"单股预案仓位上限：{self._pct_text(max_position_pct)}。",
+            f"单股进攻仓上限：{self._pct_text(max_position_pct)}。",
             f"当前市场建议总仓位上限：{self._pct_text(market_status.recommended_total_position_pct)}。",
             "任何新增买入必须先有止损价、减仓条件和隔日预案。",
         ]
@@ -493,6 +523,24 @@ class TradePlanBuilder:
         else:
             controls.append("当前不满足单股满仓条件。")
         return controls
+
+    def _position_guidance(
+        self,
+        risk_position_pct: float,
+        rotation_position_pct: float,
+        market_status: MarketStatus,
+    ) -> str:
+        if market_status.mood in {"weak", "very_weak"}:
+            return (
+                f"这只票的进攻仓参考 {self._pct_text(risk_position_pct)}；"
+                f"若你维持满仓，超过部分更适合放在低波动、防守或低相关品种里，而不是继续加同类高波动票。"
+            )
+        if rotation_position_pct > risk_position_pct:
+            return (
+                f"进攻仓参考 {self._pct_text(risk_position_pct)}，"
+                f"在走势确认时轮动仓可放宽到 {self._pct_text(rotation_position_pct)}。"
+            )
+        return f"按进攻仓上限 {self._pct_text(risk_position_pct)} 执行，满仓只在高确定性且有止损预案时考虑。"
 
     def _next_checkpoints(self) -> list[str]:
         labels = {
