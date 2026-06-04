@@ -208,6 +208,101 @@ td span,
   line-height: 1.5;
 }
 
+.market-context-panel {
+  margin-bottom: 12px;
+}
+
+.context-summary {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.45fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.context-summary > div,
+.style-score-grid > div {
+  min-height: 76px;
+  padding: 10px 12px;
+  background: #f7f9fa;
+  border: 1px solid #e0e6e9;
+  border-radius: 8px;
+}
+
+.context-summary span,
+.context-summary small,
+.style-score-grid span,
+.style-score-grid small,
+.board-lists > div > span,
+.board-list small,
+.source-note {
+  color: #687784;
+  font-size: 12px;
+}
+
+.context-summary strong,
+.style-score-grid strong {
+  display: block;
+  margin: 5px 0 2px;
+  color: #172832;
+  font-size: 19px;
+}
+
+.context-summary p {
+  padding: 11px 12px;
+  color: #18333a;
+  line-height: 1.55;
+  background: #edf6f4;
+  border: 1px solid #cfe3df;
+  border-radius: 8px;
+}
+
+.style-score-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.board-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.board-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.board-list button {
+  display: grid;
+  gap: 3px;
+  min-height: 58px;
+  padding: 8px 9px;
+  text-align: left;
+  color: #20303b;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-left: 3px solid #2d9270;
+  border-radius: 6px;
+}
+
+.board-list.muted button {
+  border-left-color: #8aa0aa;
+}
+
+.board-list strong {
+  color: #20313b;
+}
+
+.source-note {
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
 .index-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
@@ -602,14 +697,21 @@ td span,
 }
 
 .trade-row strong,
-.trade-row span {
+.trade-row span,
+.trade-row small {
   display: block;
 }
 
 .trade-row span,
+.trade-row small,
 .empty-state {
   color: #687784;
   font-size: 12px;
+}
+
+.trade-row small {
+  margin-top: 3px;
+  line-height: 1.35;
 }
 
 .empty-state {
@@ -956,6 +1058,43 @@ select:focus {
   background: #dceff0;
 }
 
+.mainline-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 8px;
+  color: #324652;
+  background: #e9eef1;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.mainline-badge.core {
+  color: #8f2f2f;
+  background: #f4dddd;
+}
+
+.mainline-badge.edge {
+  color: #9a4d11;
+  background: #f6e7d7;
+}
+
+.mainline-badge.rotation {
+  color: #0d4f55;
+  background: #dceff0;
+}
+
+.mainline-badge.shadow {
+  color: #6a4d04;
+  background: #f5eccb;
+}
+
+.mainline-badge.weak {
+  color: #315364;
+  background: #e8eef1;
+}
+
 .payoff.good {
   color: #165f44;
   background: #dff1e9;
@@ -1064,6 +1203,174 @@ select:focus {
   color: #153f42;
   background: #e3f2f2;
   border-radius: 6px;
+}
+
+.mainline-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mainline-hero > div,
+.mainline-dimensions > div {
+  min-width: 0;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-radius: 8px;
+}
+
+.mainline-hero span,
+.mainline-hero small,
+.mainline-dimensions span {
+  color: #687784;
+  font-size: 12px;
+}
+
+.mainline-hero strong {
+  display: block;
+  margin: 5px 0;
+}
+
+.mainline-hero p {
+  color: #344852;
+}
+
+.mainline-dimensions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mainline-dimensions strong {
+  display: block;
+  margin: 5px 0;
+  color: #172832;
+  font-size: 18px;
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.45fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.radar-wrap {
+  display: grid;
+  place-items: center;
+  min-height: 228px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-radius: 8px;
+}
+
+.radar-wrap svg {
+  width: min(100%, 236px);
+  height: auto;
+  overflow: visible;
+}
+
+.radar-ring {
+  fill: none;
+  stroke: #dfe7ea;
+  stroke-width: 0.8;
+}
+
+.radar-axis {
+  stroke: #e7edef;
+  stroke-width: 0.8;
+}
+
+.radar-shape {
+  fill: rgba(17, 106, 111, 0.22);
+  stroke: #116a6f;
+  stroke-width: 2;
+}
+
+.radar-dot {
+  fill: #116a6f;
+  stroke: #ffffff;
+  stroke-width: 1;
+}
+
+.radar-label {
+  fill: #61717e;
+  font-size: 8px;
+}
+
+.profile-detail {
+  display: grid;
+  gap: 10px;
+}
+
+.profile-detail > div:first-child {
+  padding: 11px 12px;
+  background: #edf6f4;
+  border: 1px solid #cfe3df;
+  border-radius: 8px;
+}
+
+.profile-detail span,
+.profile-metrics span,
+.intraday-grid span,
+.intraday-grid small {
+  color: #687784;
+  font-size: 12px;
+}
+
+.profile-detail strong {
+  display: block;
+  margin: 5px 0;
+  color: #172832;
+  font-size: 18px;
+}
+
+.profile-detail p {
+  color: #344852;
+}
+
+.profile-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-metrics span {
+  padding: 4px 8px;
+  background: #eef3f4;
+  border-radius: 6px;
+}
+
+.intraday-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.intraday-grid > div {
+  min-width: 0;
+  min-height: 94px;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-radius: 8px;
+}
+
+.intraday-grid strong {
+  display: block;
+  margin: 5px 0 3px;
+  color: #172832;
+  font-size: 18px;
+}
+
+.intraday-grid small {
+  display: block;
+  line-height: 1.45;
 }
 
 .expectation-grid {
@@ -1433,7 +1740,8 @@ select:focus {
 @media (max-width: 1180px) {
   .analysis-overview,
   .market-panel,
-  .decision-workbench {
+  .decision-workbench,
+  .context-summary {
     grid-template-columns: 1fr;
   }
 
@@ -1441,8 +1749,15 @@ select:focus {
   .theme-grid,
   .trade-layout,
   .expectation-grid,
-  .scenario-grid {
+  .scenario-grid,
+  .mainline-dimensions,
+  .intraday-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mainline-hero,
+  .profile-layout {
+    grid-template-columns: minmax(190px, 0.55fr) minmax(0, 1fr);
   }
 
   .holdings-grid {
@@ -1477,10 +1792,18 @@ select:focus {
 
   .overview-metrics,
   .capital-mode,
+  .style-score-grid,
+  .board-lists,
   .reason-grid,
   .guard-section,
+  .mainline-hero,
+  .profile-layout,
   .trade-layout {
     grid-template-columns: 1fr;
+  }
+
+  .radar-wrap {
+    min-height: 206px;
   }
 }
 
@@ -1497,6 +1820,8 @@ select:focus {
   .theme-grid,
   .expectation-grid,
   .scenario-grid,
+  .mainline-dimensions,
+  .intraday-grid,
   .score-bars,
   .trade-row {
     grid-template-columns: 1fr;

@@ -70,6 +70,7 @@ class TradeRecord(TradeRecordIn):
     realized_pnl: float | None = None
     position_after_quantity: int
     position_after_cost_price: float | None = None
+    decision_snapshot: dict[str, Any] | None = None
     created_at: datetime | None = None
 
 
@@ -160,7 +161,11 @@ class Diagnosis(BaseModel):
     explanation: str
     trade_plan: dict[str, Any]
     theme_analysis: dict[str, Any] | None = None
+    stock_context: dict[str, Any] | None = None
+    market_context: dict[str, Any] | None = None
     expectation: dict[str, Any] | None = None
+    profile_scores: dict[str, Any] | None = None
+    mainline_score: dict[str, Any] | None = None
     strategy_version: str
     score_config_version: str
     market_status: MarketStatus | None = None
@@ -183,3 +188,7 @@ class CompareRequest(BaseModel):
 
 class DirectionPlanRequest(BaseModel):
     include_ai: bool = False
+
+
+class MarketContextRequest(BaseModel):
+    force_refresh: bool = False

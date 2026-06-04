@@ -19,6 +19,7 @@ import type {
   Diagnosis,
   DirectionAction,
   DirectionPlan,
+  MarketContext,
   MarketStatus,
   Position,
   SettingsStatus,
@@ -29,6 +30,7 @@ import type {
 
 const settings = ref<SettingsStatus | null>(null);
 const market = ref<MarketStatus | null>(null);
+const marketContext = ref<MarketContext | null>(null);
 const positions = ref<Position[]>([]);
 const watchlist = ref<WatchlistItem[]>([]);
 const trades = ref<TradeRecord[]>([]);
@@ -64,7 +66,11 @@ const sortedWatchlistDiagnostics = computed(() => {
 
 const positionDiagnostics = computed(() => analysis.value?.positions || []);
 const activeDirectionPlan = computed(() => analysis.value?.direction_plan || directionPlan.value);
+const activeMarketContext = computed(
+  () => analysis.value?.market_context || activeDirectionPlan.value?.market_context || marketContext.value
+);
 const topDirectionActions = computed(() => activeDirectionPlan.value?.direction_actions.slice(0, 4) || []);
+const styleScoreItems = computed(() => Object.entries(activeMarketContext.value?.style_scores || {}));
 
 const riskyHoldings = computed(() => {
   return positionDiagnostics.value.filter(
@@ -101,6 +107,7 @@ async function analyze() {
   await withLoading(async () => {
     analysis.value = await api.analyze(includeAi.value);
     directionPlan.value = analysis.value.direction_plan || null;
+    marketContext.value = analysis.value.market_context || null;
     market.value = analysis.value.market;
   });
 }
@@ -108,6 +115,13 @@ async function analyze() {
 async function loadDirectionPlan() {
   await withLoading(async () => {
     directionPlan.value = await api.directionPlan(includeAi.value);
+    marketContext.value = (directionPlan.value.market_context as MarketContext) || marketContext.value;
+  });
+}
+
+async function loadMarketContext(forceRefresh = false) {
+  await withLoading(async () => {
+    marketContext.value = await api.marketContext(forceRefresh);
   });
 }
 
@@ -284,6 +298,16 @@ function executionLabel(value: string) {
   return labels[value] || value;
 }
 
+function snapshotSummary(item: TradeRecord) {
+  const snapshot = item.decision_snapshot;
+  if (!snapshot || snapshot.status !== "ok") return "未记录诊断快照";
+  const mainline = snapshot.mainline?.label || "主线未知";
+  const mainlineScore = snapshot.mainline?.score ?? "-";
+  const intraday = snapshot.profile?.intraday_state || "日内未知";
+  const action = snapshot.action || "-";
+  return `${mainline} ${mainlineScore} · ${intraday} · ${action}`;
+}
+
 function riskStyleLabel(value: string) {
   const labels: Record<string, string> = {
     defensive: "防守",
@@ -351,6 +375,70 @@ onMounted(bootstrap);
           {{ item.name }} {{ formatNumber(item.pct_change) }}%
         </span>
       </div>
+    </section>
+
+    <section class="panel market-context-panel">
+      <div class="panel-head">
+        <div>
+          <h2>市场上下文</h2>
+          <p>用行业指数和个股行业归属判断当前风格，不扩展成泛消息流</p>
+        </div>
+        <button class="secondary" :disabled="loading" title="刷新市场上下文" @click="loadMarketContext(true)">
+          <RefreshCw :size="16" />
+          刷新上下文
+        </button>
+      </div>
+      <template v-if="activeMarketContext">
+        <div class="context-summary">
+          <div>
+            <span>主风格</span>
+            <strong>{{ activeMarketContext.dominant_style_label }}</strong>
+            <small>样本 {{ activeMarketContext.board_count ?? "-" }} 个行业</small>
+          </div>
+          <p>{{ activeMarketContext.headline }}</p>
+        </div>
+        <div class="style-score-grid">
+          <div v-for="[key, item] in styleScoreItems" :key="key">
+            <span>{{ item.label }}</span>
+            <strong>{{ formatNumber(item.score, 1) }}</strong>
+            <small>{{ item.leaders?.join(" / ") || "-" }}</small>
+          </div>
+        </div>
+        <div class="board-lists">
+          <div>
+            <span>领先行业</span>
+            <div class="board-list">
+              <button
+                v-for="item in activeMarketContext.leading_boards?.slice(0, 6)"
+                :key="`${item.style}-${item.name}`"
+                type="button"
+              >
+                <strong>{{ item.name }}</strong>
+                <small>5日 {{ formatSignedPercent(item.ret5) }} · 20日 {{ formatSignedPercent(item.ret20) }}</small>
+              </button>
+            </div>
+          </div>
+          <div>
+            <span>落后行业</span>
+            <div class="board-list muted">
+              <button
+                v-for="item in activeMarketContext.lagging_boards?.slice(0, 6)"
+                :key="`${item.style}-${item.name}`"
+                type="button"
+              >
+                <strong>{{ item.name }}</strong>
+                <small>5日 {{ formatSignedPercent(item.ret5) }} · 20日 {{ formatSignedPercent(item.ret20) }}</small>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p class="source-note">
+          行业强弱：{{ activeMarketContext.reliability?.industry_board_strength || "-" }}；
+          个股行业：{{ activeMarketContext.reliability?.stock_industry || "-" }}；
+          概念标签：{{ activeMarketContext.reliability?.stock_concepts || "-" }}
+        </p>
+      </template>
+      <p v-else class="empty-state">刷新上下文后，会显示当前市场偏成长、周期还是防守。</p>
     </section>
 
     <p v-if="error" class="error">
@@ -435,8 +523,10 @@ onMounted(bootstrap);
                   @click="diagnoseForm.stockCode = stock.stock_code; diagnose()"
                 >
                   <span>{{ stock.stock_name }}</span>
-                  <strong>{{ stock.payoff_grade || "-" }}</strong>
-                  <small>差值 {{ stock.edge }} · 期望 {{ formatSignedPercent(stock.expected_return_pct) }}</small>
+                  <strong>{{ stock.mainline_label || stock.payoff_grade || "-" }}</strong>
+                  <small>
+                    主线 {{ stock.mainline_score ?? "-" }} · 差值 {{ stock.edge }} · 期望 {{ formatSignedPercent(stock.expected_return_pct) }}
+                  </small>
                 </button>
               </div>
             </div>
@@ -635,6 +725,7 @@ onMounted(bootstrap);
               <div>
                 <strong>{{ formatNumber(item.amount, 0) }}</strong>
                 <span>剩余 {{ item.position_after_quantity }}</span>
+                <small>{{ snapshotSummary(item) }}</small>
               </div>
             </div>
           </div>
@@ -680,7 +771,10 @@ onMounted(bootstrap);
         >
           <span>{{ item.stock_name }}</span>
           <strong>{{ item.trade_plan.plan_label }}</strong>
-          <small>机会 {{ item.opportunity_score }} · 风险 {{ item.risk_score }} · 仓位 {{ formatPercent(item.trade_plan.max_position_pct) }}</small>
+          <small>
+            主线 {{ item.mainline_score?.label || "-" }} {{ item.mainline_score?.score ?? "-" }}
+            · 机会 {{ item.opportunity_score }} · 风险 {{ item.risk_score }}
+          </small>
         </button>
       </div>
       <div class="diagnosis-grid compact-grid">

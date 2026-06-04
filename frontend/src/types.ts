@@ -50,6 +50,7 @@ export interface TradeRecord extends TradeRecordInput {
   realized_pnl?: number | null;
   position_after_quantity: number;
   position_after_cost_price?: number | null;
+  decision_snapshot?: TradeDecisionSnapshot | null;
   created_at?: string | null;
 }
 
@@ -184,9 +185,60 @@ export interface ThemeAnalysis {
   theme_temperature: string;
   operation_bias: string;
   message_assessment: MessageAssessment;
+  stock_context_source?: Record<string, unknown> | null;
+  market_context_signal?: Record<string, unknown> | null;
   indicators: Record<string, number | string | null>;
   evidence: string[];
   risks: string[];
+}
+
+export interface MarketContextBoard {
+  name: string;
+  style: string;
+  style_label: string;
+  status: string;
+  score: number;
+  ret1?: number | null;
+  ret5?: number | null;
+  ret20?: number | null;
+  volume_ratio5?: number | null;
+  above_ma5?: boolean;
+  above_ma20?: boolean;
+  latest?: number | null;
+}
+
+export interface MarketContextStyleScore {
+  label: string;
+  score: number;
+  count: number;
+  leaders: string[];
+}
+
+export interface StockContext {
+  stock_code: string;
+  stock_name: string;
+  industry?: Record<string, string | null> | null;
+  ths_industry?: string | null;
+  concepts: string[];
+  primary_concept: string;
+  reliability: Record<string, string>;
+  source_notes: string[];
+}
+
+export interface MarketContext {
+  update_time: string;
+  source: string;
+  reliability: Record<string, string>;
+  headline: string;
+  dominant_style: string;
+  dominant_style_label: string;
+  style_scores: Record<string, MarketContextStyleScore>;
+  leading_boards: MarketContextBoard[];
+  lagging_boards: MarketContextBoard[];
+  board_count: number;
+  failed_boards: MarketContextBoard[];
+  context_notes: string[];
+  stock_contexts?: Record<string, StockContext>;
 }
 
 export interface ThemeOverviewItem {
@@ -252,6 +304,114 @@ export interface Expectation {
   key_logic: string[];
 }
 
+export interface ProfileRadarMetric {
+  key: string;
+  label: string;
+  score: number;
+  hint: string;
+}
+
+export interface IntradayProfile {
+  score: number;
+  state: string;
+  state_code: string;
+  day_position_pct?: number | null;
+  low_rebound_pct?: number | null;
+  high_pullback_pct?: number | null;
+  open_change_pct?: number | null;
+  volume_ratio20?: number | null;
+  support_signal: string;
+  reversal_signal: string;
+  breakout_signal: string;
+  key_price?: number | null;
+  watch_price?: number | null;
+  risk_price?: number | null;
+  breakout_price?: number | null;
+  evidence: string[];
+}
+
+export interface ProfileScores {
+  version: string;
+  profile_type: string;
+  profile_label: string;
+  profile_summary: string;
+  style: "defensive" | "cyclical" | "growth" | "neutral" | string;
+  radar: ProfileRadarMetric[];
+  dimensions: Record<string, number>;
+  intraday: IntradayProfile;
+  execution_focus: string[];
+  comparison_notes: string[];
+  data_limits: string[];
+}
+
+export interface MainlineDimension {
+  key: string;
+  label: string;
+  score: number;
+  hint: string;
+}
+
+export interface MainlineBoardMatch {
+  name: string;
+  matched_by: string;
+  rank_bucket: "leading" | "lagging" | string;
+  style?: string | null;
+  style_label?: string | null;
+  score?: number | null;
+  ret1?: number | null;
+  ret5?: number | null;
+  ret20?: number | null;
+  volume_ratio5?: number | null;
+}
+
+export interface MainlineScore {
+  version: string;
+  score: number;
+  level: string;
+  label: string;
+  summary: string;
+  style: string;
+  style_label: string;
+  themes?: string[];
+  dimensions: MainlineDimension[];
+  dimension_scores: Record<string, number>;
+  board_matches: MainlineBoardMatch[];
+  evidence: string[];
+  decision_notes: string[];
+  risk_notes: string[];
+  data_limits: string[];
+}
+
+export interface TradeDecisionSnapshot {
+  status: string;
+  captured_at?: string | null;
+  stock_code?: string;
+  stock_name?: string;
+  action?: Action;
+  rating?: string;
+  opportunity_score?: number | null;
+  risk_score?: number | null;
+  mainline?: {
+    score?: number | null;
+    label?: string | null;
+    level?: string | null;
+    summary?: string | null;
+    decision_notes?: string[] | null;
+    risk_notes?: string[] | null;
+  } | null;
+  profile?: {
+    label?: string | null;
+    type?: string | null;
+    intraday_state?: string | null;
+    watch_price?: number | null;
+    risk_price?: number | null;
+    breakout_price?: number | null;
+  } | null;
+  theme?: Record<string, string | number | null> | null;
+  trade_plan?: Record<string, string | number | number[] | null> | null;
+  market?: Record<string, string | number | null> | null;
+}
+
 export interface DirectionCandidate {
   stock_code: string;
   stock_name: string;
@@ -264,6 +424,9 @@ export interface DirectionCandidate {
   expected_return_pct?: number | null;
   risk_reward_ratio?: number | null;
   holding_period?: string | null;
+  mainline_score?: number | null;
+  mainline_label?: string | null;
+  mainline_level?: string | null;
 }
 
 export interface DirectionAction {
@@ -298,6 +461,7 @@ export interface DirectionPlan {
   market_posture: string;
   headline: string;
   capital_mode: DirectionCapitalMode;
+  market_context?: Partial<MarketContext> | null;
   direction_actions: DirectionAction[];
   recommended_actions: string[];
   avoid_directions: { direction: string; reason: string }[];
@@ -319,7 +483,11 @@ export interface Diagnosis {
   explanation: string;
   trade_plan: TradePlan;
   theme_analysis?: ThemeAnalysis | null;
+  stock_context?: StockContext | null;
+  market_context?: Partial<MarketContext> | null;
   expectation?: Expectation | null;
+  profile_scores?: ProfileScores | null;
+  mainline_score?: MainlineScore | null;
   strategy_version: string;
   score_config_version: string;
   market_status?: MarketStatus | null;
@@ -328,6 +496,7 @@ export interface Diagnosis {
 
 export interface AnalyzeResponse {
   market: MarketStatus;
+  market_context?: MarketContext;
   theme_overview?: ThemeOverviewItem[];
   direction_plan?: DirectionPlan;
   positions: Diagnosis[];

@@ -79,7 +79,11 @@ class Database:
                     quote_json varchar,
                     trade_plan_json varchar not null,
                     theme_analysis_json varchar,
+                    stock_context_json varchar,
+                    market_context_json varchar,
                     expectation_json varchar,
+                    profile_scores_json varchar,
+                    mainline_score_json varchar,
                     ai_commentary varchar,
                     strategy_version varchar not null,
                     score_config_version varchar not null
@@ -87,7 +91,11 @@ class Database:
                 """
             )
             conn.execute("alter table diagnosis_records add column if not exists theme_analysis_json varchar")
+            conn.execute("alter table diagnosis_records add column if not exists stock_context_json varchar")
+            conn.execute("alter table diagnosis_records add column if not exists market_context_json varchar")
             conn.execute("alter table diagnosis_records add column if not exists expectation_json varchar")
+            conn.execute("alter table diagnosis_records add column if not exists profile_scores_json varchar")
+            conn.execute("alter table diagnosis_records add column if not exists mainline_score_json varchar")
             conn.execute(
                 """
                 create table if not exists trade_records (
@@ -104,10 +112,12 @@ class Database:
                     realized_pnl double,
                     position_after_quantity integer not null,
                     position_after_cost_price double,
+                    decision_snapshot_json varchar,
                     created_at timestamp not null default current_timestamp
                 )
                 """
             )
+            conn.execute("alter table trade_records add column if not exists decision_snapshot_json varchar")
 
     def seed_initial_data(self) -> None:
         with self.connect() as conn:
@@ -175,7 +185,12 @@ class Database:
         )
         return [Position(**row) for row in rows]
 
-    def record_trade(self, item: TradeRecordIn, stock_name: str) -> TradeRecordResult:
+    def record_trade(
+        self,
+        item: TradeRecordIn,
+        stock_name: str,
+        decision_snapshot: dict[str, Any] | None = None,
+    ) -> TradeRecordResult:
         record_id = str(uuid.uuid4())
         trade_time = item.trade_time
         amount = round(item.price * item.quantity, 2)
@@ -269,9 +284,9 @@ class Database:
                 insert into trade_records (
                     id, stock_code, stock_name, side, price, quantity, amount, trade_time,
                     execution_type, notes, realized_pnl, position_after_quantity,
-                    position_after_cost_price
+                    position_after_cost_price, decision_snapshot_json
                 )
-                values (?, ?, ?, ?, ?, ?, ?, coalesce(?, current_timestamp), ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, coalesce(?, current_timestamp), ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     record_id,
@@ -287,6 +302,7 @@ class Database:
                     realized_pnl,
                     position_after_quantity,
                     position_after_cost,
+                    json.dumps(decision_snapshot, ensure_ascii=False) if decision_snapshot else None,
                 ],
             )
 
@@ -300,7 +316,7 @@ class Database:
             """
             select id, stock_code, stock_name, side, price, quantity, amount, trade_time,
                    execution_type, notes, realized_pnl, position_after_quantity,
-                   position_after_cost_price, created_at
+                   position_after_cost_price, decision_snapshot_json, created_at
             from trade_records
             where id = ?
             """,
@@ -308,21 +324,21 @@ class Database:
         )
         if not rows:
             raise KeyError(f"Trade record not found: {record_id}")
-        return TradeRecord(**rows[0])
+        return self._trade_record_from_row(rows[0])
 
     def list_trade_records(self, limit: int = 30) -> list[TradeRecord]:
         rows = self._fetch_dicts(
             """
             select id, stock_code, stock_name, side, price, quantity, amount, trade_time,
                    execution_type, notes, realized_pnl, position_after_quantity,
-                   position_after_cost_price, created_at
+                   position_after_cost_price, decision_snapshot_json, created_at
             from trade_records
             order by trade_time desc, created_at desc
             limit ?
             """,
             [limit],
         )
-        return [TradeRecord(**row) for row in rows]
+        return [self._trade_record_from_row(row) for row in rows]
 
     def upsert_watchlist_item(self, item: WatchlistItemIn) -> WatchlistItem:
         if not item.stock_name:
@@ -403,10 +419,11 @@ class Database:
                 insert into diagnosis_records (
                     id, stock_code, stock_name, diagnosis_time, opportunity_score, risk_score,
                     rating, action, explanation, reasons_json, risk_flags_json, quote_json,
-                    trade_plan_json, theme_analysis_json, expectation_json,
+                    trade_plan_json, theme_analysis_json, stock_context_json, market_context_json,
+                    expectation_json, profile_scores_json, mainline_score_json,
                     ai_commentary, strategy_version, score_config_version
                 )
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     str(uuid.uuid4()),
@@ -423,7 +440,11 @@ class Database:
                     diagnosis.quote.model_dump_json() if diagnosis.quote else None,
                     json.dumps(diagnosis.trade_plan, ensure_ascii=False),
                     json.dumps(diagnosis.theme_analysis, ensure_ascii=False) if diagnosis.theme_analysis else None,
+                    json.dumps(diagnosis.stock_context, ensure_ascii=False) if diagnosis.stock_context else None,
+                    json.dumps(diagnosis.market_context, ensure_ascii=False) if diagnosis.market_context else None,
                     json.dumps(diagnosis.expectation, ensure_ascii=False) if diagnosis.expectation else None,
+                    json.dumps(diagnosis.profile_scores, ensure_ascii=False) if diagnosis.profile_scores else None,
+                    json.dumps(diagnosis.mainline_score, ensure_ascii=False) if diagnosis.mainline_score else None,
                     diagnosis.ai_commentary,
                     diagnosis.strategy_version,
                     diagnosis.score_config_version,
@@ -447,6 +468,11 @@ class Database:
     def _watchlist_from_row(self, row: dict[str, Any]) -> WatchlistItem:
         tags = json.loads(row.pop("tags_json") or "[]")
         return WatchlistItem(**row, tags=tags)
+
+    def _trade_record_from_row(self, row: dict[str, Any]) -> TradeRecord:
+        snapshot_json = row.pop("decision_snapshot_json", None)
+        snapshot = json.loads(snapshot_json) if snapshot_json else None
+        return TradeRecord(**row, decision_snapshot=snapshot)
 
     def _fetch_dicts(self, query: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
         with self.connect() as conn:

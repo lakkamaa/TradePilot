@@ -66,13 +66,21 @@ class ThemeCycleAnalyzer:
         quote: MarketQuote,
         history: pd.DataFrame | None,
         market_status: MarketStatus,
+        stock_context: dict[str, Any] | None = None,
+        market_context: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        themes = self._themes(stock_code, stock_name)
+        themes = self._themes(stock_code, stock_name, stock_context)
         indicators = self._indicators(quote.current_price, history)
         cycle_stage, stage_label = self._cycle_stage(indicators)
         horizon, horizon_label = self._horizon(indicators, cycle_stage)
         relation, relation_label = self._direction_relation(indicators, quote, market_status)
-        sustainability_score = self._sustainability_score(indicators, quote, market_status, cycle_stage)
+        sustainability_score = self._sustainability_score(
+            indicators,
+            quote,
+            market_status,
+            cycle_stage,
+            market_context,
+        )
         sustainability_label = self._sustainability_label(sustainability_score)
 
         evidence = self._evidence(indicators, quote, market_status, relation_label)
@@ -92,6 +100,8 @@ class ThemeCycleAnalyzer:
             "theme_temperature": self._theme_temperature(indicators, quote),
             "operation_bias": self._operation_bias(cycle_stage, sustainability_score, market_status),
             "message_assessment": self._message_assessment(themes, cycle_stage),
+            "stock_context_source": self._stock_context_source(stock_context),
+            "market_context_signal": self._market_context_signal(market_context, themes),
             "indicators": {
                 "ret5": self._round(indicators.ret5),
                 "ret10": self._round(indicators.ret10),
@@ -140,11 +150,22 @@ class ThemeCycleAnalyzer:
         overview.sort(key=lambda item: (item["avg_sustainability"], item["avg_edge"]), reverse=True)
         return overview
 
-    def _themes(self, stock_code: str, stock_name: str) -> list[str]:
-        themes = list(STOCK_THEMES.get(stock_code, []))
+    def _themes(
+        self,
+        stock_code: str,
+        stock_name: str,
+        stock_context: dict[str, Any] | None = None,
+    ) -> list[str]:
+        context_concepts = list((stock_context or {}).get("concepts") or [])
+        themes = list(context_concepts or STOCK_THEMES.get(stock_code, []))
         for keyword, inferred in NAME_THEME_KEYWORDS:
             if keyword in stock_name:
                 themes.extend(inferred)
+        ths_industry = (stock_context or {}).get("ths_industry")
+        industry = (stock_context or {}).get("industry") or {}
+        for item in [ths_industry, industry.get("level4"), industry.get("level3")]:
+            if item and item not in themes:
+                themes.append(str(item))
         output: list[str] = []
         for item in themes:
             if item not in output:
@@ -249,6 +270,7 @@ class ThemeCycleAnalyzer:
         quote: MarketQuote,
         market_status: MarketStatus,
         cycle_stage: str,
+        market_context: dict[str, Any] | None = None,
     ) -> int:
         score = 45
         ret20 = indicators.ret20 or 0
@@ -301,6 +323,9 @@ class ThemeCycleAnalyzer:
 
         if quote.pct_change is not None and quote.pct_change > 6:
             score -= 6
+
+        context_adjust = self._market_context_adjust(market_context)
+        score += context_adjust
         return max(0, min(100, int(round(score))))
 
     def _sustainability_label(self, score: int) -> str:
@@ -351,6 +376,58 @@ class ThemeCycleAnalyzer:
             "persistence": "后续可接入新闻源、公告、板块资金后进一步判断持续性。",
             "summary": f"当前按 {themes[0] if themes else '未识别主题'} 的价格与量能表现做代理判断。",
         }
+
+    def _stock_context_source(self, stock_context: dict[str, Any] | None) -> dict[str, Any]:
+        if not stock_context:
+            return {"status": "not_connected", "summary": "未接入个股行业上下文。"}
+        industry = stock_context.get("industry") or {}
+        return {
+            "status": "connected",
+            "industry": industry.get("level4") or industry.get("level3") or industry.get("level2"),
+            "ths_industry": stock_context.get("ths_industry"),
+            "reliability": stock_context.get("reliability"),
+            "summary": "行业归属来自巨潮/同花顺匹配，概念标签为中等可信辅助层。",
+        }
+
+    def _market_context_signal(
+        self,
+        market_context: dict[str, Any] | None,
+        themes: list[str],
+    ) -> dict[str, Any]:
+        if not market_context:
+            return {"status": "not_connected", "summary": "未接入市场风格上下文。"}
+        dominant_style = str(market_context.get("dominant_style") or "unknown")
+        dominant_label = str(market_context.get("dominant_style_label") or "方向不明")
+        matched = self._theme_matches_style(themes, dominant_style)
+        return {
+            "status": "connected",
+            "dominant_style": dominant_style,
+            "dominant_style_label": dominant_label,
+            "matched": matched,
+            "summary": "个股方向与市场主风格匹配时，持续性加分；逆风格时降低追涨优先级。",
+        }
+
+    def _market_context_adjust(self, market_context: dict[str, Any] | None) -> int:
+        if not market_context:
+            return 0
+        dominant_style = str(market_context.get("dominant_style") or "")
+        style_scores = market_context.get("style_scores") or {}
+        dominant_score = float((style_scores.get(dominant_style) or {}).get("score") or 0)
+        if dominant_score >= 65:
+            return 4
+        if dominant_score <= 40 and dominant_style:
+            return -4
+        return 0
+
+    def _theme_matches_style(self, themes: list[str], style: str) -> bool:
+        text = " ".join(themes)
+        if style == "defensive":
+            return any(keyword in text for keyword in ["银行", "保险", "电力", "中药", "白酒", "高股息"])
+        if style == "growth":
+            return any(keyword in text for keyword in ["半导体", "电子", "消费电子", "机器人", "软件", "光电"])
+        if style == "cyclical":
+            return any(keyword in text for keyword in ["房地产", "有色", "金属", "能源", "煤炭", "化学"])
+        return False
 
     def _evidence(
         self,

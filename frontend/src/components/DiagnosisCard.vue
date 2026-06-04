@@ -12,13 +12,17 @@ const props = defineProps<{
 const plan = computed(() => props.diagnosis.trade_plan);
 const quote = computed(() => props.diagnosis.quote);
 const theme = computed(() => props.diagnosis.theme_analysis);
+const stockContext = computed(() => props.diagnosis.stock_context);
 const expectation = computed(() => props.diagnosis.expectation);
+const profile = computed(() => props.diagnosis.profile_scores);
+const mainline = computed(() => props.diagnosis.mainline_score);
 const edgeScore = computed(() => props.diagnosis.opportunity_score - props.diagnosis.risk_score);
 const riskFlags = computed(() => props.diagnosis.risk_flags || []);
 const triggerCards = computed(() => planItems<PlanTrigger>(plan.value.trigger_cards));
 const noTradeConditions = computed(() => planItems<string>(plan.value.no_trade_conditions));
 const riskControls = computed(() => planItems<string>(plan.value.risk_controls));
 const checkpoints = computed(() => planItems<string>(plan.value.next_checkpoints));
+const radarMetrics = computed(() => profile.value?.radar || []);
 
 function actionLabel(action: string) {
   const labels: Record<string, string> = {
@@ -74,6 +78,55 @@ function scoreClass(value: number, kind: "opportunity" | "risk") {
 
 function scoreBarStyle(value: number) {
   return { width: `${Math.max(0, Math.min(100, value))}%` };
+}
+
+function mainlineClass(level?: string | null) {
+  if (level === "mainline_core") return "mainline-badge core";
+  if (level === "mainline_edge") return "mainline-badge edge";
+  if (level === "rotation_candidate") return "mainline-badge rotation";
+  if (level === "theme_shadow") return "mainline-badge shadow";
+  return "mainline-badge weak";
+}
+
+function radarPoint(index: number, score = 100, radius = 62) {
+  const count = Math.max(1, radarMetrics.value.length);
+  const angle = -Math.PI / 2 + (Math.PI * 2 * index) / count;
+  const distance = (Math.max(0, Math.min(100, score)) / 100) * radius;
+  return {
+    x: 90 + Math.cos(angle) * distance,
+    y: 90 + Math.sin(angle) * distance
+  };
+}
+
+function radarPolygon(scoreScale = 1) {
+  if (!radarMetrics.value.length) return "";
+  return radarMetrics.value
+    .map((item, index) => {
+      const point = radarPoint(index, item.score * scoreScale);
+      return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function radarRingPoints(score: number) {
+  if (!radarMetrics.value.length) return "";
+  return radarMetrics.value
+    .map((_, index) => {
+      const point = radarPoint(index, score);
+      return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function radarLabelPoint(index: number) {
+  return radarPoint(index, 100, 79);
+}
+
+function radarAnchor(index: number) {
+  const point = radarLabelPoint(index);
+  if (point.x < 72) return "end";
+  if (point.x > 108) return "start";
+  return "middle";
 }
 
 function priorityLabel(priority?: string) {
@@ -162,6 +215,8 @@ function planItems<T>(value: T[] | undefined | null): T[] {
       <span v-if="theme">{{ theme.primary_theme }}</span>
       <span v-if="theme">{{ theme.cycle_stage_label }}</span>
       <span v-if="theme">持续 {{ theme.sustainability_score }}</span>
+      <span v-if="mainline" :class="mainlineClass(mainline.level)">主线 {{ mainline.label }} {{ mainline.score }}</span>
+      <span v-if="profile">{{ profile.profile_label }}</span>
       <span v-if="expectation" :class="payoffClass(expectation.payoff_grade)">赔率 {{ expectation.payoff_grade }}</span>
       <span v-if="expectation">{{ expectation.position_zone_label }}</span>
       <span v-if="expectation">{{ expectation.holding_period }}</span>
@@ -174,6 +229,170 @@ function planItems<T>(value: T[] | undefined | null): T[] {
     <p v-if="compact" class="compact-note">{{ diagnosis.explanation }}</p>
 
     <template v-if="!compact">
+      <section v-if="mainline" class="card-section mainline-section">
+        <div class="section-head">
+          <strong>主线核心度</strong>
+          <span>{{ mainline.label }} · {{ mainline.score }} · {{ mainline.style_label }}</span>
+        </div>
+        <div class="mainline-hero">
+          <div>
+            <span>主线层级</span>
+            <strong :class="mainlineClass(mainline.level)">{{ mainline.label }}</strong>
+            <p>{{ mainline.summary }}</p>
+          </div>
+          <div>
+            <span>匹配板块</span>
+            <strong>{{ mainline.board_matches[0]?.name || "未匹配强板块" }}</strong>
+            <small v-if="mainline.board_matches[0]">
+              {{ mainline.board_matches[0].rank_bucket === "leading" ? "领先" : "落后" }}
+              · 5日 {{ formatSignedPercent(mainline.board_matches[0].ret5) }}
+              · 20日 {{ formatSignedPercent(mainline.board_matches[0].ret20) }}
+            </small>
+            <small v-else>可能是边缘方向、主题沾边或数据不足</small>
+          </div>
+        </div>
+        <div class="mainline-dimensions">
+          <div v-for="item in mainline.dimensions" :key="item.key" :title="item.hint">
+            <span>{{ item.label }}</span>
+            <strong>{{ item.score }}</strong>
+            <div class="bar-track"><i :style="scoreBarStyle(item.score)"></i></div>
+          </div>
+        </div>
+        <div class="reason-grid">
+          <div>
+            <span>主线依据</span>
+            <ul>
+              <li v-for="item in mainline.evidence" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>交易提示</span>
+            <ul>
+              <li v-for="item in mainline.decision_notes" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>主线风险</span>
+            <ul>
+              <li v-for="item in mainline.risk_notes" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>数据边界</span>
+            <ul>
+              <li v-for="item in mainline.data_limits" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="profile" class="card-section profile-section">
+        <div class="section-head">
+          <strong>股票画像</strong>
+          <span>{{ profile.profile_label }} · {{ profile.intraday.state }}</span>
+        </div>
+        <div class="profile-layout">
+          <div class="radar-wrap">
+            <svg viewBox="0 0 180 180" role="img" :aria-label="`${diagnosis.stock_name} 画像雷达图`">
+              <polygon
+                v-for="ring in [25, 50, 75, 100]"
+                :key="ring"
+                class="radar-ring"
+                :points="radarRingPoints(ring)"
+              />
+              <line
+                v-for="(_, index) in radarMetrics"
+                :key="`axis-${index}`"
+                class="radar-axis"
+                x1="90"
+                y1="90"
+                :x2="radarPoint(index).x"
+                :y2="radarPoint(index).y"
+              />
+              <polygon class="radar-shape" :points="radarPolygon()" />
+              <circle
+                v-for="(item, index) in radarMetrics"
+                :key="`dot-${item.key}`"
+                class="radar-dot"
+                :cx="radarPoint(index, item.score).x"
+                :cy="radarPoint(index, item.score).y"
+                r="2.5"
+              />
+              <text
+                v-for="(item, index) in radarMetrics"
+                :key="`label-${item.key}`"
+                class="radar-label"
+                :x="radarLabelPoint(index).x"
+                :y="radarLabelPoint(index).y"
+                :text-anchor="radarAnchor(index)"
+              >
+                {{ item.label }}
+              </text>
+            </svg>
+          </div>
+          <div class="profile-detail">
+            <div>
+              <span>画像类型</span>
+              <strong>{{ profile.profile_label }}</strong>
+              <p>{{ profile.profile_summary }}</p>
+            </div>
+            <div class="profile-metrics">
+              <span v-for="item in radarMetrics" :key="item.key" :title="item.hint">
+                {{ item.label }} {{ item.score }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="intraday-grid">
+          <div>
+            <span>日内状态</span>
+            <strong>{{ profile.intraday.state }}</strong>
+            <small>承接 {{ profile.intraday.score }} · 区间 {{ formatPercent(profile.intraday.day_position_pct, 0) }}</small>
+          </div>
+          <div>
+            <span>反转确认</span>
+            <strong>{{ formatNumber(profile.intraday.watch_price) }}</strong>
+            <small>{{ profile.intraday.reversal_signal }}</small>
+          </div>
+          <div>
+            <span>失效/风险</span>
+            <strong>{{ formatNumber(profile.intraday.risk_price) }}</strong>
+            <small>{{ profile.intraday.support_signal }}</small>
+          </div>
+          <div>
+            <span>启动观察</span>
+            <strong>{{ formatNumber(profile.intraday.breakout_price) }}</strong>
+            <small>{{ profile.intraday.breakout_signal }}</small>
+          </div>
+        </div>
+        <div class="reason-grid">
+          <div>
+            <span>日内依据</span>
+            <ul>
+              <li v-for="item in profile.intraday.evidence" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>执行焦点</span>
+            <ul>
+              <li v-for="item in profile.execution_focus" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>画像比较</span>
+            <ul>
+              <li v-for="item in profile.comparison_notes" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+          <div>
+            <span>数据边界</span>
+            <ul>
+              <li v-for="item in profile.data_limits" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section v-if="theme" class="card-section theme-section">
         <div class="section-head">
           <strong>方向周期</strong>
@@ -183,6 +402,11 @@ function planItems<T>(value: T[] | undefined | null): T[] {
           <div>
             <span>所属方向</span>
             <strong>{{ theme.themes.join(" / ") }}</strong>
+          </div>
+          <div v-if="stockContext">
+            <span>行业归属</span>
+            <strong>{{ stockContext.ths_industry || stockContext.industry?.level4 || "-" }}</strong>
+            <small>行业可信 {{ stockContext.reliability?.industry || "-" }}</small>
           </div>
           <div>
             <span>周期阶段</span>

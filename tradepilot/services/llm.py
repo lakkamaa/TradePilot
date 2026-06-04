@@ -56,7 +56,11 @@ class LlmClient:
             f"建议动作：{diagnosis.action}\n"
             f"依据：{diagnosis.reasons}\n"
             f"风险标签：{diagnosis.risk_flags}\n"
+            f"个股上下文：{diagnosis.stock_context}\n"
+            f"市场上下文：{diagnosis.market_context}\n"
             f"方向周期：{diagnosis.theme_analysis}\n"
+            f"主线核心度：{diagnosis.mainline_score}\n"
             f"预期收益风险：{diagnosis.expectation}\n"
+            f"股票画像评分：{diagnosis.profile_scores}\n"
             f"交易预案：{diagnosis.trade_plan}\n"
         )

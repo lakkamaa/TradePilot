@@ -3,6 +3,7 @@ import type {
   CompareResponse,
   Diagnosis,
   DirectionPlan,
+  MarketContext,
   MarketStatus,
   Position,
   SettingsStatus,
@@ -27,6 +28,11 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = {
   settings: () => request<SettingsStatus>("/api/settings/status"),
   market: (forceRefresh = false) => request<MarketStatus>(`/api/market/status?force_refresh=${forceRefresh ? "true" : "false"}`),
+  marketContext: (forceRefresh = false) =>
+    request<MarketContext>("/api/market/context", {
+      method: "POST",
+      body: JSON.stringify({ force_refresh: forceRefresh })
+    }),
   positions: () => request<Position[]>("/api/positions"),
   trades: (limit = 30) => request<TradeRecord[]>(`/api/trades?limit=${limit}`),
   watchlist: () => request<WatchlistItem[]>("/api/watchlist"),
