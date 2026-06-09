@@ -13,7 +13,7 @@ GROWTH_THEMES = {"电子材料", "消费电子", "光学光电子", "光电显�
 
 class DirectionPlanner:
     def __init__(self, account_equity: float) -> None:
-        self.account_equity = account_equity if account_equity > 0 else 33000.0
+        self.account_equity = account_equity if account_equity > 0 else 100000.0
 
     def build(
         self,

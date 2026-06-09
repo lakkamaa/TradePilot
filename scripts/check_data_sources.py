@@ -219,7 +219,7 @@ def print_result(result: CheckResult) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check TradePilot data source connectivity.")
-    parser.add_argument("--stock", default="603002", help="6-digit A-share stock code, default: 603002")
+    parser.add_argument("--stock", default="600000", help="6-digit A-share stock code, default: 600000")
     args = parser.parse_args()
 
     checks: list[tuple[str, Callable[[], str]]] = [

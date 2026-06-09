@@ -1,37 +1,78 @@
 # TradePilot
 
-TradePilot 是一个面向 A 股短线交易的本地辅助决策系统。它不是自动交易程序，也不承诺收益；它的目标是把持仓、自选股、候选股、交易预案和实际买卖记录串起来，帮助盘中/盘尾交易时减少无计划操作、追涨杀跌和弱市重仓。
+TradePilot 是一个面向 A 股短线交易的本地辅助决策系统。它不自动下单，不承诺收益，也不替代你的判断；它更像一张盘中/盘尾的交易纪律工作台，把市场状态、持仓、自选股、候选股、交易预案和交易记录放在同一条流程里，帮助使用者减少无计划操作、追涨杀跌和弱市重仓。
 
 > 当前版本：v0.1  
 > 运行方式：本地运行  
 > 市场范围：A 股  
-> 产品定位：交易辅助、诊断解释、预案约束、交易记录，不自动下单
+> 项目定位：交易辅助、诊断解释、预案约束、交易记录，不自动下单
 
-## 功能概览
+## Why TradePilot
 
-- 市场状态：查看主要指数、市场情绪、总仓位/单票仓位建议。
+很多交易工具会强调“发现机会”，但短线交易里更难的常常是执行纪律：什么情况下不追、什么情况下减仓、换股是否真的值得、弱市是否还应该扩大仓位。
+
+TradePilot 的核心目标不是给出一句简单的“买/卖”，而是把每次操作拆成可复核的层次：
+
+- 当前市场是否支持进攻。
+- 单票机会和风险是否匹配。
+- 当前仓位是否超过系统建议上限。
+- 止损、止盈、做 T、禁买条件是否清楚。
+- 候选股是否明显优于当前持仓。
+- 实际操作是否能留下记录，方便后续复盘。
+
+## Screenshots
+
+### Market Overview
+
+![TradePilot market overview](docs/assets/tradepilot-overview.png)
+
+### Single Stock Diagnosis
+
+![TradePilot single stock diagnosis](docs/assets/single-stock-diagnosis.png)
+
+### Watchlist Ranking
+
+![TradePilot watchlist ranking](docs/assets/watchlist-ranking.png)
+
+> Screenshots use local demo views and public market information. Trade-record screenshots are intentionally not included.
+
+## Features
+
+- 市场状态：查看主要指数、市场情绪、涨跌家数、总仓位上限和刷新点。
+- 市场上下文：用行业指数和个股行业归属判断当前风格偏成长、周期还是防守。
 - 持仓管理：维护当前持仓，支持手动校正持仓。
 - 自选池：维护关注股票，支持添加、删除、诊断和排序。
-- 单票诊断：根据行情、技术结构、市场状态输出机会分、风险分、建议动作。
+- 单票诊断：根据行情、技术结构、市场状态输出机会分、风险分、建议动作和执行预案。
 - 交易预案：生成止损、止盈、仓位上限、做 T 条件、禁止操作和复核点。
+- 方向与建仓：结合市场、持仓和自选池，生成轮动方向和候选分组。
 - 换股比较：比较候选股与当前持仓，避免为了换股而换股。
 - 交易闭环：记录买入/卖出，自动更新持仓数量和成本，保存交易记录。
 - AI 解释：可选接入 OpenAI 兼容 API，用于解释诊断结果和交易预案。
 
-## 技术栈
+## What It Is Not
+
+- 不是荐股系统。
+- 不是自动交易程序。
+- 不连接券商账户。
+- 不保证数据实时、完整或准确。
+- 不承诺收益，也不承担任何交易结果。
+
+完整责任边界见 [DISCLAIMER.md](DISCLAIMER.md)。
+
+## Tech Stack
 
 - 后端：FastAPI、DuckDB、Pandas、HTTPX
 - 行情源：东方财富直连、腾讯、新浪、Yahoo、AKShare、Tushare 兜底
 - 前端：Vue 3、TypeScript、Vite、lucide-vue-next
 - 运行管理：uv、npm
 
-## 目录结构
+## Project Structure
 
 ```text
 TradePilot/
 ├─ tradepilot/               # 后端应用
 │  ├─ api/                   # FastAPI 路由
-│  ├─ core/                  # 配置和初始数据
+│  ├─ core/                  # 配置
 │  ├─ providers/             # 多数据源行情 Provider
 │  ├─ services/              # 评分、市场状态、诊断、预案、AI
 │  ├─ app.py                 # FastAPI 入口
@@ -41,20 +82,20 @@ TradePilot/
 │  ├─ src/
 │  └─ package.json
 ├─ scripts/                  # 数据源检测脚本
-├─ docs/                     # 产品规划和数据源说明
-├─ data/                     # 本地 DuckDB 数据库
+├─ docs/                     # 产品规划、数据源说明和截图
+├─ data/                     # 本地 DuckDB 数据库，默认不提交
 ├─ .env.example              # 环境变量模板
 └─ pyproject.toml            # Python 项目配置
 ```
 
-## 环境准备
-
-要求：
+## Requirements
 
 - Python 3.12+
 - Node.js 18+
 - uv
 - npm
+
+## Setup
 
 安装后端依赖：
 
@@ -69,18 +110,18 @@ cd frontend
 npm install
 ```
 
-## 环境变量
-
-复制 `.env.example` 为 `.env`：
+复制环境变量模板：
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-可配置项：
+按需填写 `.env`：
 
 ```env
 TUSHARE_TOKEN=
+ACCOUNT_EQUITY=100000
+RISK_PROFILE=balanced
 JQDATA_USERNAME=
 JQDATA_PASSWORD=
 LLM_API_KEY=
@@ -90,12 +131,13 @@ LLM_MODEL=
 
 说明：
 
-- `.env` 不要提交到 Git。
+- `.env`、`.env.*`、本地数据库和日志不要提交到 Git。
+- `ACCOUNT_EQUITY` 只用于仓位和风险测算，请在本地填写自己的假设值。
 - Tushare 当前主要作为可用时的补充源。
 - JQData 目前不是 v0.1 必需项。
 - AI API 使用 OpenAI 兼容的 `/chat/completions` 格式，提供商不限。
 
-## 启动项目
+## Run
 
 启动后端：
 
@@ -116,77 +158,35 @@ npm run dev
 http://127.0.0.1:5173
 ```
 
-## 常用流程
+首次启动会自动创建本地 DuckDB 数据库。默认不会写入任何真实持仓或交易记录，使用者可以在前端自行添加持仓、自选股和交易记录。
 
-### 1. 刷新市场和持仓诊断
+## Common Workflow
 
-进入前端后点击「刷新诊断」。系统会：
+1. 打开前端，查看市场状态和市场上下文。
+2. 添加当前持仓和自选池。
+3. 点击「刷新诊断」，生成持仓诊断、自选候选排序和方向建议。
+4. 查看单票诊断，确认机会分、风险分、主线核心度、预期收益风险和交易预案。
+5. 若需要换股，使用「换股比较」检查候选股是否明显优于当前持仓。
+6. 执行真实交易前，在券商软件中独立确认价格、盘口、公告、风险和个人仓位。
+7. 交易后用「记录买卖」保存操作，后续复盘时对照当时的诊断快照。
 
-- 获取市场状态。
-- 诊断当前持仓。
-- 诊断自选池股票。
-- 生成持仓诊断卡、自选候选排序和交易预案。
-
-### 2. 查看单票诊断
-
-在「单票诊断」中输入股票代码，例如：
-
-```text
-603002
-```
-
-系统会返回：
-
-- 当前价格和涨跌幅。
-- 机会分、风险分、评级和动作。
-- 持有/观察/减仓/候选等结论。
-- 止损价、止盈目标、仓位上限。
-- 触发条件、禁止操作和风控约束。
-
-### 3. 记录买入/卖出
-
-在「记录买卖」中选择买入或卖出：
-
-- 买入：填写股票代码、成交价、数量。股票名称可以留空，后端会尽量自动补全。
-- 卖出：从当前持仓下拉选择股票，填写成交价和数量。
-- 数量必须是 100 股的整数倍。
-- 买入会自动新增或加权更新持仓成本。
-- 卖出会自动扣减持仓数量。
-- 清仓后该股票会从当前持仓中移出。
-
-### 4. 手动校正持仓
-
-「手动校正持仓」只用于补录或修正数据，例如证券软件里的真实持仓和 TradePilot 不一致时。
-
-日常交易应优先使用「记录买卖」，这样交易记录和后续复盘才是连续的。
-
-### 5. 维护自选池
-
-- 新增自选股：填写股票代码即可，股票名称可自动补全。
-- 删除自选股：点击自选股卡片右侧删除按钮。
-- 点击自选股主体可以进行单票诊断。
-
-## 如何理解诊断结果
+## How To Read A Diagnosis
 
 诊断结果不是单一的“买/卖”指令，而是分层判断：
 
 - 个股判断：这只股票本身是否还值得持有或观察。
-- 市场约束：当前市场是否允许进攻、是否需要控制总仓位。
+- 市场约束：当前市场是否允许进攻，是否需要控制总仓位。
 - 仓位约束：当前单票仓位是否超过系统建议上限。
 - 预案触发：跌破止损、冲高回落、放量滞涨、回踩转强等条件出现后怎么处理。
 
-例如一只股票显示「持有」，同时预案里写「冲高回落减仓」，通常表示：
+例如一只股票显示「持有」，同时预案里写「冲高回落减仓」，通常表示个股结构尚未完全破坏，但当前仓位、市场或风险条件不支持继续激进持有；如果出现触发条件，就应优先降低风险。
 
-- 个股结构还没有坏，不是立刻无条件清仓。
-- 但当前仓位、市场或风险条件不支持继续激进持有。
-- 如果出现冲高无力、跌破关键价位等触发条件，就应优先降低风险。
-
-## 数据源检测
+## Data Source Check
 
 检测单只股票数据源：
 
 ```powershell
-uv run python scripts/check_data_sources.py --stock 603002
+uv run python scripts/check_data_sources.py --stock 600000
 ```
 
 测试市场状态接口：
@@ -200,12 +200,13 @@ Invoke-RestMethod http://127.0.0.1:8000/api/market/status
 - [数据源连通性测试](docs/data-source-testing.md)
 - [TradePilot v0.1 产品规划](docs/tradepilot-v0.1-product-plan.md)
 
-## API 概览
+## API Overview
 
 ```text
 GET  /api/health
 GET  /api/settings/status
 GET  /api/market/status
+POST /api/market/context
 
 GET  /api/positions
 POST /api/positions
@@ -219,10 +220,11 @@ POST /api/trades
 
 POST /api/diagnose
 POST /api/analyze
+POST /api/direction-plan
 POST /api/compare
 ```
 
-## 开发验证
+## Development Checks
 
 后端编译检查：
 
@@ -237,14 +239,37 @@ cd frontend
 npm run build
 ```
 
-## 当前限制
+## Privacy And Security
+
+TradePilot 默认本地运行，本地数据库位于 `data/`。公开仓库、截图、issue 或 PR 前，请确认没有包含：
+
+- API token、模型供应商 key、数据源账号和密码。
+- 真实持仓成本、数量、交易记录、备注和账户规模。
+- 券商页面、账户截图或能够定位个人身份的信息。
+- 本地 `.env`、`.env.*`、DuckDB 文件和日志。
+
+更多说明见 [SECURITY.md](SECURITY.md)。
+
+## Current Limits
 
 - 不接券商账户，不自动下单。
 - 当前交易记录需要手动录入。
 - 新闻、龙虎榜、板块资金、完整复盘和回测仍未完成。
-- 行情源依赖公开接口，可能受网络、代理、接口变更影响。
-- 评分和预案仍是 v0.1 规则，后续需要结合交易记录继续校准。
+- 行情源依赖公开接口或用户自备权限，可能受网络、代理、接口变更、访问频率和服务条款影响。
+- 评分和预案仍是 v0.1 规则，后续需要结合更多复盘样本继续校准。
 
-## 风险声明
+## Roadmap
+
+- 更稳定的数据源降级和缓存策略。
+- 更完整的复盘视图，包括胜率、盈亏来源和执行偏差。
+- 新闻、公告、龙虎榜和板块资金接入。
+- 面向个人风格的评分校准。
+- 更完整的测试覆盖。
+
+## License
+
+TradePilot is released under the [MIT License](LICENSE).
+
+## Risk Statement
 
 TradePilot 只提供辅助分析、交易纪律约束和复盘记录，不构成投资建议。A 股短线交易风险较高，所有交易决策和盈亏结果均由使用者自行承担。

@@ -22,14 +22,14 @@ EastmoneyProvider -> TencentProvider -> SinaProvider -> YahooProvider -> Akshare
 在项目根目录运行：
 
 ```powershell
-uv run python scripts/check_data_sources.py --stock 603002
+uv run python scripts/check_data_sources.py --stock 600000
 ```
 
 换股票测试：
 
 ```powershell
-uv run python scripts/check_data_sources.py --stock 002952
-uv run python scripts/check_data_sources.py --stock 601988
+uv run python scripts/check_data_sources.py --stock 000001
+uv run python scripts/check_data_sources.py --stock 601398
 ```
 
 检测项说明：
@@ -112,7 +112,7 @@ print(df.head())
 @'
 import akshare as ak
 df = ak.stock_zh_a_hist(
-    symbol="603002",
+    symbol="600000",
     period="daily",
     start_date="20260501",
     end_date="20260527",
@@ -129,7 +129,7 @@ print(df.tail())
 @'
 import akshare as ak
 df = ak.stock_zh_a_hist_min_em(
-    symbol="603002",
+    symbol="600000",
     period="5",
     start_date="2026-05-27 09:30:00",
     end_date="2026-05-27 15:00:00",
@@ -161,7 +161,7 @@ Invoke-RestMethod `
   -Uri http://127.0.0.1:8000/api/diagnose `
   -Method Post `
   -ContentType "application/json" `
-  -Body '{"stock_code":"603002","include_ai":false}'
+  -Body '{"stock_code":"600000","include_ai":false}'
 ```
 
 如果返回里的 `quote.source` 是 `tencent`、`sina` 或 `yahoo`，说明东方财富或 AKShare 不稳定时已走对应兜底源。

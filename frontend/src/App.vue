@@ -43,8 +43,8 @@ const includeAi = ref(false);
 const loading = ref(false);
 const error = ref("");
 
-const diagnoseForm = reactive({ stockCode: "603002" });
-const compareForm = reactive({ candidateCode: "600503" });
+const diagnoseForm = reactive({ stockCode: "600000" });
+const compareForm = reactive({ candidateCode: "601398" });
 const watchForm = reactive({ stock_code: "", stock_name: "", source_type: "temporary" as WatchlistItem["source_type"], source_note: "" });
 const positionForm = reactive({ stock_code: "", stock_name: "", cost_price: 0, quantity: 100, original_reason: "" });
 const tradeForm = reactive({

@@ -22,7 +22,7 @@ class PriceContext:
 
 class ExpectationBuilder:
     def __init__(self, account_equity: float) -> None:
-        self.account_equity = account_equity if account_equity > 0 else 33000.0
+        self.account_equity = account_equity if account_equity > 0 else 100000.0
 
     def build(
         self,
