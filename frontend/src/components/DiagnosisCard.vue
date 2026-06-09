@@ -44,6 +44,13 @@ function actionClass(action: string) {
   return "action-badge";
 }
 
+function planClass(planType?: string | null) {
+  if (["reduce", "no_data"].includes(planType || "")) return "action-badge danger";
+  if (["candidate", "hold_or_add"].includes(planType || "")) return "action-badge positive";
+  if (["watch", "hold"].includes(planType || "")) return "action-badge neutral";
+  return "action-badge";
+}
+
 function formatNumber(value?: number | null, digits = 2) {
   if (value === null || value === undefined || Number.isNaN(value)) return "-";
   return value.toFixed(digits);
@@ -86,6 +93,12 @@ function mainlineClass(level?: string | null) {
   if (level === "rotation_candidate") return "mainline-badge rotation";
   if (level === "theme_shadow") return "mainline-badge shadow";
   return "mainline-badge weak";
+}
+
+function executableLabel() {
+  if ((plan.value.max_position_pct || 0) > 0) return "满足开仓/持仓预案";
+  if (plan.value.plan_type === "reduce") return "优先降风险";
+  return "不可开仓或仅观察";
 }
 
 function radarPoint(index: number, score = 100, radius = 62) {
@@ -158,15 +171,34 @@ function planItems<T>(value: T[] | undefined | null): T[] {
         </div>
       </div>
       <div class="action-stack">
-        <strong :class="actionClass(diagnosis.action)">{{ actionLabel(diagnosis.action) }}</strong>
-        <span>{{ diagnosis.rating }}</span>
+        <strong :class="planClass(plan.plan_type)">{{ plan.plan_label || actionLabel(diagnosis.action) }}</strong>
+        <span>评级 {{ diagnosis.rating }} · 动作 {{ actionLabel(diagnosis.action) }}</span>
       </div>
     </header>
 
     <section class="decision-strip">
-      <span>当前判断</span>
+      <span>最终执行预案</span>
       <strong>{{ plan.primary_action }}</strong>
+      <small>优先看这里；评分评级、动作码和排名只作为依据。</small>
     </section>
+
+    <div class="decision-guide">
+      <div>
+        <span>最终预案</span>
+        <strong>{{ plan.plan_label || plan.plan_type }}</strong>
+        <small>{{ executableLabel() }}</small>
+      </div>
+      <div>
+        <span>评分评级</span>
+        <strong>{{ diagnosis.rating }}</strong>
+        <small>机会 {{ diagnosis.opportunity_score }} / 风险 {{ diagnosis.risk_score }}</small>
+      </div>
+      <div>
+        <span>评分动作</span>
+        <strong>{{ actionLabel(diagnosis.action) }}</strong>
+        <small>内部动作码 {{ diagnosis.action }}</small>
+      </div>
+    </div>
 
     <div class="metric-grid">
       <div class="metric-cell">

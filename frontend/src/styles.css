@@ -544,6 +544,59 @@ td span,
   font-size: 22px;
 }
 
+.attention-lists {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.attention-lists > div {
+  min-width: 0;
+  padding: 10px;
+  background: #f7f9fa;
+  border: 1px solid #e2e7ea;
+  border-radius: 8px;
+}
+
+.attention-lists span,
+.attention-lists p,
+.attention-item small {
+  color: #687784;
+  font-size: 12px;
+}
+
+.attention-lists p {
+  margin-top: 8px;
+}
+
+.attention-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 7px;
+  padding: 8px 9px;
+  text-align: left;
+  color: #20303b;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-left: 3px solid #8aa0aa;
+  border-radius: 6px;
+}
+
+.attention-item.danger {
+  border-left-color: #b94c4c;
+}
+
+.attention-item.positive {
+  border-left-color: #2d9270;
+}
+
+.attention-item strong {
+  color: #20313b;
+}
+
 .theme-overview-panel {
   margin-bottom: 12px;
 }
@@ -874,8 +927,44 @@ select:focus {
   border-radius: 8px;
 }
 
+.candidate-row.actionable {
+  border-left: 4px solid #2d9270;
+}
+
+.candidate-row.blocked {
+  border-left: 4px solid #8aa0aa;
+}
+
 .candidate-row strong {
   color: #0c4d53;
+}
+
+.candidate-status {
+  width: fit-content;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.candidate-status.actionable {
+  color: #165f44;
+  background: #dff1e9;
+}
+
+.candidate-status.danger {
+  color: #8f2f2f;
+  background: #f4dddd;
+}
+
+.candidate-status.watch {
+  color: #6a4d04;
+  background: #f5eccb;
+}
+
+.candidate-status.neutral {
+  color: #315364;
+  background: #e8eef1;
 }
 
 .diagnosis-card {
@@ -983,6 +1072,40 @@ select:focus {
 
 .decision-strip strong {
   line-height: 1.5;
+}
+
+.decision-strip small {
+  color: #687784;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.decision-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.decision-guide > div {
+  min-width: 0;
+  min-height: 70px;
+  padding: 9px 10px;
+  background: #ffffff;
+  border: 1px solid #e3e8eb;
+  border-radius: 8px;
+}
+
+.decision-guide span,
+.decision-guide small {
+  color: #687784;
+  font-size: 12px;
+}
+
+.decision-guide strong {
+  display: block;
+  margin: 4px 0 2px;
+  color: #172832;
 }
 
 .metric-grid {
@@ -1791,6 +1914,7 @@ select:focus {
   }
 
   .overview-metrics,
+  .attention-lists,
   .capital-mode,
   .style-score-grid,
   .board-lists,
@@ -1822,6 +1946,7 @@ select:focus {
   .scenario-grid,
   .mainline-dimensions,
   .intraday-grid,
+  .decision-guide,
   .score-bars,
   .trade-row {
     grid-template-columns: 1fr;

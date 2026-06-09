@@ -74,17 +74,23 @@ const styleScoreItems = computed(() => Object.entries(activeMarketContext.value?
 
 const riskyHoldings = computed(() => {
   return positionDiagnostics.value.filter(
-    (item) => item.risk_score >= 65 || ["REDUCE", "EXIT"].includes(item.action)
+    (item) =>
+      item.risk_score >= 65 ||
+      ["REDUCE", "EXIT"].includes(item.action) ||
+      item.trade_plan.plan_type === "reduce" ||
+      Boolean(item.trade_plan.position_warning)
   );
 });
 
 const topWatchlist = computed(() => sortedWatchlistDiagnostics.value.slice(0, 5));
 
 const actionableWatchlist = computed(() => {
-  return sortedWatchlistDiagnostics.value.filter((item) => item.trade_plan.max_position_pct > 0).slice(0, 3);
+  return sortedWatchlistDiagnostics.value.filter((item) => item.trade_plan.max_position_pct > 0);
 });
 
 const bestCandidate = computed(() => sortedWatchlistDiagnostics.value[0] || null);
+const topActionableWatchlist = computed(() => actionableWatchlist.value.slice(0, 5));
+const bestActionableCandidate = computed(() => actionableWatchlist.value[0] || null);
 
 async function bootstrap() {
   await withLoading(async () => {
@@ -240,6 +246,41 @@ function breadthText(status?: MarketStatus | null) {
 function edgeScore(item?: Diagnosis | null) {
   if (!item) return "-";
   return item.opportunity_score - item.risk_score;
+}
+
+function openDiagnosis(item: Diagnosis) {
+  selectedDiagnosis.value = item;
+  diagnoseForm.stockCode = item.stock_code;
+}
+
+function riskReason(item: Diagnosis) {
+  if (item.trade_plan.position_warning) return item.trade_plan.position_warning;
+  if (["REDUCE", "EXIT"].includes(item.action) || item.trade_plan.plan_type === "reduce") {
+    return item.trade_plan.plan_label || "减仓/降风险";
+  }
+  if (item.risk_score >= 70) return `风险分 ${item.risk_score}，优先降风险`;
+  if (item.risk_score >= 65) return `风险分 ${item.risk_score}，需复核仓位`;
+  return item.trade_plan.primary_action;
+}
+
+function candidateStatusLabel(item: Diagnosis) {
+  if (item.trade_plan.max_position_pct > 0) return "可开仓";
+  if (item.risk_score >= 70) return "高风险";
+  if (item.opportunity_score - item.risk_score >= 15) return "强观察";
+  return "观察";
+}
+
+function candidateStatusClass(item: Diagnosis) {
+  if (item.trade_plan.max_position_pct > 0) return "candidate-status actionable";
+  if (item.risk_score >= 70) return "candidate-status danger";
+  if (item.opportunity_score - item.risk_score >= 15) return "candidate-status watch";
+  return "candidate-status neutral";
+}
+
+function candidateReason(item: Diagnosis) {
+  const mainline = item.mainline_score ? `${item.mainline_score.label} ${item.mainline_score.score}` : "主线 -";
+  const maxPosition = formatPercent(item.trade_plan.max_position_pct);
+  return `${item.trade_plan.plan_label} · ${mainline} · 上限 ${maxPosition}`;
 }
 
 function toDatetimeLocal(date = new Date()) {
@@ -557,9 +598,39 @@ onMounted(bootstrap);
           <small>满足仓位约束</small>
         </div>
         <div>
-          <span>最强候选</span>
-          <strong>{{ bestCandidate?.stock_name || "-" }}</strong>
-          <small>差值 {{ edgeScore(bestCandidate) }}</small>
+          <span>最强可开仓</span>
+          <strong>{{ bestActionableCandidate?.stock_name || "-" }}</strong>
+          <small>差值 {{ edgeScore(bestActionableCandidate) }}</small>
+        </div>
+      </div>
+      <div class="attention-lists">
+        <div>
+          <span>风险持仓</span>
+          <button
+            v-for="item in riskyHoldings"
+            :key="item.stock_code"
+            type="button"
+            class="attention-item danger"
+            @click="openDiagnosis(item)"
+          >
+            <strong>{{ item.stock_name }}</strong>
+            <small>{{ riskReason(item) }}</small>
+          </button>
+          <p v-if="riskyHoldings.length === 0">暂无需要优先处理的风险持仓</p>
+        </div>
+        <div>
+          <span>可开仓候选</span>
+          <button
+            v-for="item in topActionableWatchlist"
+            :key="item.stock_code"
+            type="button"
+            class="attention-item positive"
+            @click="openDiagnosis(item)"
+          >
+            <strong>{{ item.stock_name }}</strong>
+            <small>{{ candidateReason(item) }}</small>
+          </button>
+          <p v-if="topActionableWatchlist.length === 0">当前自选池没有满足开仓预案的候选</p>
         </div>
       </div>
     </section>
@@ -766,8 +837,9 @@ onMounted(bootstrap);
           v-for="item in topWatchlist"
           :key="item.stock_code"
           class="candidate-row"
+          :class="{ actionable: item.trade_plan.max_position_pct > 0, blocked: item.trade_plan.max_position_pct <= 0 }"
           :title="`查看 ${item.stock_name}`"
-          @click="selectedDiagnosis = item"
+          @click="openDiagnosis(item)"
         >
           <span>{{ item.stock_name }}</span>
           <strong>{{ item.trade_plan.plan_label }}</strong>
@@ -775,6 +847,7 @@ onMounted(bootstrap);
             主线 {{ item.mainline_score?.label || "-" }} {{ item.mainline_score?.score ?? "-" }}
             · 机会 {{ item.opportunity_score }} · 风险 {{ item.risk_score }}
           </small>
+          <em :class="candidateStatusClass(item)">{{ candidateStatusLabel(item) }}</em>
         </button>
       </div>
       <div class="diagnosis-grid compact-grid">
