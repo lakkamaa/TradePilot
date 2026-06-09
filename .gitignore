@@ -10,5 +10,6 @@ __pycache__/
 .mypy_cache/
 .env
 *.log
+*.tsbuildinfo
 data/*.duckdb
 data/*.duckdb.wal
