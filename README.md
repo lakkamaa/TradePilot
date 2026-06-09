@@ -7,7 +7,7 @@ TradePilot 是一个面向 A 股短线交易的本地辅助决策系统。它不
 > 市场范围：A 股  
 > 项目定位：交易辅助、诊断解释、预案约束、交易记录，不自动下单
 
-## Why TradePilot
+## 为什么做 TradePilot
 
 很多交易工具会强调“发现机会”，但短线交易里更难的常常是执行纪律：什么情况下不追、什么情况下减仓、换股是否真的值得、弱市是否还应该扩大仓位。
 
@@ -20,23 +20,23 @@ TradePilot 的核心目标不是给出一句简单的“买/卖”，而是把�
 - 候选股是否明显优于当前持仓。
 - 实际操作是否能留下记录，方便后续复盘。
 
-## Screenshots
+## 界面展示
 
-### Market Overview
+### 市场概览
 
-![TradePilot market overview](docs/assets/tradepilot-overview.png)
+![TradePilot 市场概览](docs/assets/tradepilot-overview.png)
 
-### Single Stock Diagnosis
+### 单票诊断
 
-![TradePilot single stock diagnosis](docs/assets/single-stock-diagnosis.png)
+![TradePilot 单票诊断](docs/assets/single-stock-diagnosis.png)
 
-### Watchlist Ranking
+### 自选候选排序
 
-![TradePilot watchlist ranking](docs/assets/watchlist-ranking.png)
+![TradePilot 自选候选排序](docs/assets/watchlist-ranking.png)
 
-> Screenshots use local demo views and public market information. Trade-record screenshots are intentionally not included.
+> 截图来自本地演示视图和公开行情信息。交易记录页面涉及个人交易隐私，公开文档中不展示。
 
-## Features
+## 功能概览
 
 - 市场状态：查看主要指数、市场情绪、涨跌家数、总仓位上限和刷新点。
 - 市场上下文：用行业指数和个股行业归属判断当前风格偏成长、周期还是防守。
@@ -49,7 +49,7 @@ TradePilot 的核心目标不是给出一句简单的“买/卖”，而是把�
 - 交易闭环：记录买入/卖出，自动更新持仓数量和成本，保存交易记录。
 - AI 解释：可选接入 OpenAI 兼容 API，用于解释诊断结果和交易预案。
 
-## What It Is Not
+## 它不是什么
 
 - 不是荐股系统。
 - 不是自动交易程序。
@@ -57,16 +57,16 @@ TradePilot 的核心目标不是给出一句简单的“买/卖”，而是把�
 - 不保证数据实时、完整或准确。
 - 不承诺收益，也不承担任何交易结果。
 
-完整责任边界见 [DISCLAIMER.md](DISCLAIMER.md)。
+完整责任边界见 [免责声明](DISCLAIMER.md)。
 
-## Tech Stack
+## 技术栈
 
 - 后端：FastAPI、DuckDB、Pandas、HTTPX
 - 行情源：东方财富直连、腾讯、新浪、Yahoo、AKShare、Tushare 兜底
 - 前端：Vue 3、TypeScript、Vite、lucide-vue-next
 - 运行管理：uv、npm
 
-## Project Structure
+## 目录结构
 
 ```text
 TradePilot/
@@ -88,14 +88,14 @@ TradePilot/
 └─ pyproject.toml            # Python 项目配置
 ```
 
-## Requirements
+## 环境要求
 
 - Python 3.12+
 - Node.js 18+
 - uv
 - npm
 
-## Setup
+## 安装配置
 
 安装后端依赖：
 
@@ -137,7 +137,7 @@ LLM_MODEL=
 - JQData 目前不是 v0.1 必需项。
 - AI API 使用 OpenAI 兼容的 `/chat/completions` 格式，提供商不限。
 
-## Run
+## 启动项目
 
 启动后端：
 
@@ -160,7 +160,7 @@ http://127.0.0.1:5173
 
 首次启动会自动创建本地 DuckDB 数据库。默认不会写入任何真实持仓或交易记录，使用者可以在前端自行添加持仓、自选股和交易记录。
 
-## Common Workflow
+## 常用流程
 
 1. 打开前端，查看市场状态和市场上下文。
 2. 添加当前持仓和自选池。
@@ -170,7 +170,7 @@ http://127.0.0.1:5173
 6. 执行真实交易前，在券商软件中独立确认价格、盘口、公告、风险和个人仓位。
 7. 交易后用「记录买卖」保存操作，后续复盘时对照当时的诊断快照。
 
-## How To Read A Diagnosis
+## 如何理解诊断结果
 
 诊断结果不是单一的“买/卖”指令，而是分层判断：
 
@@ -181,7 +181,7 @@ http://127.0.0.1:5173
 
 例如一只股票显示「持有」，同时预案里写「冲高回落减仓」，通常表示个股结构尚未完全破坏，但当前仓位、市场或风险条件不支持继续激进持有；如果出现触发条件，就应优先降低风险。
 
-## Data Source Check
+## 数据源检测
 
 检测单只股票数据源：
 
@@ -200,7 +200,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/market/status
 - [数据源连通性测试](docs/data-source-testing.md)
 - [TradePilot v0.1 产品规划](docs/tradepilot-v0.1-product-plan.md)
 
-## API Overview
+## API 概览
 
 ```text
 GET  /api/health
@@ -224,7 +224,7 @@ POST /api/direction-plan
 POST /api/compare
 ```
 
-## Development Checks
+## 开发验证
 
 后端编译检查：
 
@@ -239,7 +239,7 @@ cd frontend
 npm run build
 ```
 
-## Privacy And Security
+## 隐私与安全
 
 TradePilot 默认本地运行，本地数据库位于 `data/`。公开仓库、截图、issue 或 PR 前，请确认没有包含：
 
@@ -248,9 +248,9 @@ TradePilot 默认本地运行，本地数据库位于 `data/`。公开仓库、�
 - 券商页面、账户截图或能够定位个人身份的信息。
 - 本地 `.env`、`.env.*`、DuckDB 文件和日志。
 
-更多说明见 [SECURITY.md](SECURITY.md)。
+更多说明见 [安全说明](SECURITY.md)。
 
-## Current Limits
+## 当前限制
 
 - 不接券商账户，不自动下单。
 - 当前交易记录需要手动录入。
@@ -258,7 +258,7 @@ TradePilot 默认本地运行，本地数据库位于 `data/`。公开仓库、�
 - 行情源依赖公开接口或用户自备权限，可能受网络、代理、接口变更、访问频率和服务条款影响。
 - 评分和预案仍是 v0.1 规则，后续需要结合更多复盘样本继续校准。
 
-## Roadmap
+## 路线图
 
 - 更稳定的数据源降级和缓存策略。
 - 更完整的复盘视图，包括胜率、盈亏来源和执行偏差。
@@ -266,10 +266,12 @@ TradePilot 默认本地运行，本地数据库位于 `data/`。公开仓库、�
 - 面向个人风格的评分校准。
 - 更完整的测试覆盖。
 
-## License
+## 许可证
 
-TradePilot is released under the [MIT License](LICENSE).
+TradePilot 采用 [MIT 许可证](LICENSE)。简而言之，你可以自由使用、复制、修改和分发本项目，但需要保留原始版权和许可证声明；项目按现状提供，不对使用结果承担担保或赔偿责任。
 
-## Risk Statement
+如果你更习惯中文说明，可以先看 [MIT 许可证中文说明](LICENSE.zh-CN.md)。正式法律文本以 [LICENSE](LICENSE) 中的英文 MIT 原文为准。
+
+## 风险声明
 
 TradePilot 只提供辅助分析、交易纪律约束和复盘记录，不构成投资建议。A 股短线交易风险较高，所有交易决策和盈亏结果均由使用者自行承担。

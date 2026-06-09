@@ -1,30 +1,30 @@
-# Disclaimer
+# 免责声明
 
-TradePilot is a local decision-support and journaling tool for A-share trading. It is not an investment adviser, broker, automated trading system, or financial recommendation service.
+TradePilot 是一个面向 A 股交易的本地辅助决策和交易记录工具。它不是投资顾问、证券经纪服务、自动交易系统，也不是金融推荐服务。
 
-## Not Investment Advice
+## 不构成投资建议
 
-All outputs, including ratings, opportunity scores, risk scores, position limits, trade plans, AI explanations, and watchlist rankings, are generated from rules, market data, local records, and optional language-model explanations. They are for research, discipline, and review only.
+项目中的所有输出，包括评级、机会分、风险分、仓位上限、交易预案、AI 解释和自选股排序，都来自规则、行情数据、本地记录以及可选的大模型解释。这些内容只用于研究、交易纪律约束和复盘参考。
 
-TradePilot does not promise returns, avoid losses, identify guaranteed opportunities, or replace independent judgment. Any buy, sell, hold, or sizing decision is made solely by the user.
+TradePilot 不承诺收益，不保证避免亏损，不识别所谓“确定性机会”，也不能替代使用者的独立判断。任何买入、卖出、持有、加仓、减仓或仓位决策，都由使用者自行决定。
 
-## User Responsibility
+## 使用者责任
 
-Users are responsible for:
+使用者需要自行负责：
 
-- Verifying market data, prices, names, and corporate events before acting.
-- Checking whether third-party data sources are available and legally usable in their region or account.
-- Protecting local secrets, API tokens, account records, transaction history, and personal financial information.
-- Understanding the risk of short-term trading, including volatility, liquidity, slippage, price limits, suspensions, and data outages.
+- 在实际交易前核对行情、价格、股票名称、公告、停复牌、涨跌停和其他重要信息。
+- 确认第三方数据源在自己的地区、账号和使用场景下是否可用、是否合法合规。
+- 妥善保护本地密钥、API token、账户信息、交易记录和个人财务数据。
+- 理解短线交易风险，包括波动、流动性、滑点、涨跌停、停牌、数据延迟和数据中断。
 
-## Data Source Limits
+## 数据源限制
 
-TradePilot can use public or user-provided data providers. These providers may change interfaces, rate limits, availability, licensing terms, or data quality without notice. The project maintainers are not responsible for provider outages, delayed data, incomplete data, or incorrect data.
+TradePilot 会使用公开数据源或使用者自行配置的数据源。这些数据源可能随时调整接口、访问频率、可用性、授权条款和数据质量。项目维护者不对数据源不可用、延迟、不完整或错误导致的后果负责。
 
-## AI Explanation Limits
+## AI 解释限制
 
-Optional AI commentary is used to explain and summarize rule-based outputs. It should not be treated as financial advice, a trading signal, or a replacement for the local scoring and risk-control rules.
+可选的 AI 解释只用于解释和总结规则输出，不应被视为投资建议、交易信号，也不应替代本地评分和风控规则。
 
-## No Liability
+## 责任限制
 
-To the maximum extent permitted by law, the authors and contributors are not liable for any direct or indirect losses, damages, missed opportunities, or trading results caused by using, modifying, relying on, or failing to use this software.
+在法律允许的最大范围内，作者和贡献者不对因使用、修改、依赖或无法使用本软件而造成的任何直接或间接损失、损害、错失机会或交易结果承担责任。

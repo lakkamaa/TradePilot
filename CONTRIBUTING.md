@@ -1,29 +1,29 @@
-# Contributing
+# 贡献说明
 
-Thanks for considering a contribution to TradePilot.
+感谢你愿意关注或改进 TradePilot。
 
-## Project Scope
+## 项目边界
 
-TradePilot focuses on local trading discipline, risk checks, watchlist comparison, position review, and journaling. It does not connect to broker accounts, place orders, or provide guaranteed trading signals.
+TradePilot 聚焦于本地交易纪律、风险检查、自选股比较、持仓复核和交易记录。它不连接券商账户，不自动下单，也不提供保证收益的交易信号。
 
-Good contributions include:
+适合贡献的方向包括：
 
-- More reliable provider adapters.
-- Clearer risk controls and diagnostics.
-- UI improvements that make repeated review faster.
-- Tests for scoring, trade records, providers, and API routes.
-- Documentation that helps users run the project safely.
+- 更稳定的数据源适配。
+- 更清晰的风险控制和诊断规则。
+- 让日常复盘和反复查看更高效的界面改进。
+- 针对评分、交易记录、数据源和 API 路由的测试。
+- 帮助使用者安全运行项目的文档。
 
-Please avoid contributions that:
+请避免以下贡献：
 
-- Add automated order placement.
-- Hard-code personal tokens, accounts, holdings, or transaction data.
-- Present outputs as investment advice or guaranteed recommendations.
-- Depend on data usage that violates a provider's terms.
+- 添加自动下单功能。
+- 硬编码个人 token、账户、持仓或交易数据。
+- 把系统输出包装成投资建议或确定性推荐。
+- 依赖违反数据源服务条款的使用方式。
 
-## Development Checks
+## 开发检查
 
-Before opening a pull request, run:
+提交前建议运行：
 
 ```powershell
 uv run python -m compileall tradepilot scripts
@@ -31,6 +31,6 @@ cd frontend
 npm run build
 ```
 
-## Privacy
+## 隐私要求
 
-When submitting issues or pull requests, remove private positions, transaction records, account equity, API keys, local paths, and screenshots of real trade history.
+提交 issue 或 pull request 时，请移除私人持仓、交易记录、账户规模、API key、本地路径和真实交易历史截图。

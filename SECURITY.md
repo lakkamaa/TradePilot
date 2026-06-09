@@ -1,24 +1,24 @@
-# Security Policy
+# 安全说明
 
-TradePilot is designed to run locally. Please treat local configuration and database files as private.
+TradePilot 设计为本地运行。请把本地配置、本地数据库、日志和截图都视为私人数据。
 
-## Sensitive Data
+## 敏感数据
 
-Do not commit:
+不要提交以下内容：
 
-- `.env` or `.env.*` files containing API keys, tokens, passwords, model-provider credentials, or account assumptions.
-- DuckDB files under `data/`.
-- Logs that may contain stock records, request traces, errors, or local paths.
-- Screenshots that show real trades, account balances, broker pages, personal notes, or private watchlists.
+- 包含 API key、token、密码、模型供应商凭证或账户假设的 `.env`、`.env.*` 文件。
+- `data/` 目录下的 DuckDB 数据库文件。
+- 可能包含股票记录、请求轨迹、错误信息或本地路径的日志文件。
+- 展示真实交易、账户余额、券商页面、个人备注或私人自选池的截图。
 
-## Reporting Security Issues
+## 报告安全问题
 
-If you find a security issue, please open a private report if the repository host supports it. If private reporting is unavailable, open an issue with a minimal description and avoid posting secrets, exploit details, or private data publicly.
+如果你发现安全问题，优先使用仓库平台提供的私密报告功能。如果无法私密报告，可以提交 issue，但请只写最小必要描述，不要公开密钥、利用细节或私人数据。
 
-## Local Secrets
+## 本地密钥
 
-Use `.env.example` as the template, then put real values in `.env` only. Rotate any token immediately if it was ever committed or shared.
+请使用 `.env.example` 作为模板，只把真实值写入本地 `.env`。如果 token 曾经被提交、截图或分享，应立即作废并重新生成。
 
-## Trading Data
+## 交易数据
 
-Trade records and local databases are personal financial data. They are intentionally ignored by Git. Before publishing forks, demos, screenshots, or bug reports, remove or anonymize trade history, position costs, quantities, account size, and free-form notes.
+交易记录和本地数据库属于个人金融数据，已被 Git 忽略。发布 fork、演示、截图或问题反馈前，请删除或匿名化交易历史、持仓成本、数量、账户规模和自由文本备注。
